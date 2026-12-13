@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>老家农家小院 · 3D 白模</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#e7e1d6;color:#2b2722;
+    font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  #c{position:fixed;inset:0;touch-action:none}
+  .lbl{font-size:12px;padding:2px 8px;background:rgba(255,253,248,.9);border-radius:10px;
+    border:1px solid rgba(60,45,30,.18);white-space:nowrap;pointer-events:auto;cursor:pointer;user-select:none;
+    box-shadow:0 1px 3px rgba(0,0,0,.08)}
+  .lbl.q{border-style:dashed;color:#7a5a2e}
+  .nolabels .lbl{display:none}
+  #bar{position:fixed;top:12px;left:12px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;
+    max-width:calc(100% - 24px);z-index:5}
+  .btn{border:1px solid rgba(60,45,30,.2);background:#fffdf8;color:#2b2722;border-radius:18px;
+    padding:7px 13px;font-size:13px;cursor:pointer;font-family:inherit}
+  .btn.on{background:#3d342b;color:#fffdf8;border-color:#3d342b}
+  .btn.pick{background:#a0742e;color:#fffdf8;border-color:#a0742e}
+  .time{display:flex;align-items:center;gap:6px;background:#fffdf8;border:1px solid rgba(60,45,30,.2);
+    border-radius:18px;padding:4px 12px;font-size:13px}
+  .time input{width:110px;accent-color:#3d342b}
+  #panel{position:fixed;right:12px;top:12px;width:310px;max-width:calc(100% - 24px);max-height:calc(100% - 24px);
+    overflow:auto;box-sizing:border-box;background:#fffdf8;border-radius:14px;padding:16px 16px 14px;
+    box-shadow:0 6px 24px rgba(40,30,20,.18);z-index:6;display:none}
+  #panel h2{margin:0 26px 6px 0;font-size:18px}
+  #panel p,#panel li{font-size:13px;line-height:1.6;color:#4a4239}
+  #panel ul{padding-left:18px;margin:6px 0}
+  #panel textarea{width:100%;box-sizing:border-box;min-height:110px;border:1px solid rgba(60,45,30,.2);border-radius:8px;
+    padding:8px;font:inherit;font-size:13px;background:#fbf8f1;resize:vertical}
+  #panel .x{position:absolute;right:10px;top:8px;border:0;background:none;font-size:20px;cursor:pointer;color:#7a6f63}
+  #panel .hint{font-size:11px;color:#8b8073}
+  #help{position:fixed;left:12px;bottom:12px;font-size:12px;color:#5a5047;background:rgba(255,253,248,.85);
+    padding:6px 10px;border-radius:10px;max-width:calc(100% - 24px)}
+  #pad{position:fixed;right:16px;bottom:16px;display:none;grid-template-columns:repeat(3,48px);gap:6px;z-index:5}
+  #pad button{height:48px;border-radius:12px;border:1px solid rgba(60,45,30,.2);background:rgba(255,253,248,.92);
+    font-size:18px;touch-action:none;user-select:none}
+  .walk #pad{display:grid}
+  #editbar{position:fixed;left:12px;top:56px;display:none;gap:6px;z-index:5;flex-wrap:wrap}
+  .editing #editbar{display:flex}
+  #palette{position:fixed;left:12px;top:98px;display:none;grid-template-columns:repeat(3,auto);gap:6px;background:#fffdf8;padding:10px;border-radius:12px;box-shadow:0 6px 24px rgba(40,30,20,.18);z-index:6}
+  #palette.open{display:grid}
+  .btn.sm{padding:4px 10px;font-size:12px}
+  .btn.warn{color:#a3352b}
+  .edrow{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+  .edrow input{flex:1 1 100%;box-sizing:border-box;border:1px solid rgba(60,45,30,.25);border-radius:8px;padding:6px 8px;font:inherit;font-size:13px;background:#fbf8f1}
+  #toast{position:fixed;left:50%;bottom:60px;transform:translateX(-50%);background:#3d342b;color:#fffdf8;padding:8px 14px;border-radius:18px;font-size:13px;display:none;z-index:9}
+  .editing canvas{cursor:grab}
+  @media (max-width:700px){
+    #bar{flex-wrap:nowrap;overflow-x:auto;max-width:none;left:0;right:0;top:0;padding:8px 10px;gap:6px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+    #bar::-webkit-scrollbar{display:none}
+    .btn{flex:0 0 auto;padding:6px 11px;font-size:12px}
+    .time{flex:0 0 auto}
+    #panel{top:auto;bottom:0;right:0;left:0;width:auto;max-width:none;max-height:55%;border-radius:16px 16px 0 0}
+    #help{display:none}
+    #editbar{top:50px}
+    #palette{top:92px}
+    .lbl{font-size:11px;padding:1px 6px}
+  }
+  .bubble{background:#fffdf8;border:1px solid rgba(60,45,30,.25);border-radius:14px;padding:5px 11px;font-size:14px;font-weight:600;color:#2b2722;
+    white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.15);position:relative;pointer-events:none}
+  .bubble:after{content:'';position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:#fffdf8;border-bottom:0}
+  #caption{position:fixed;left:50%;bottom:54px;transform:translateX(-50%);max-width:calc(100% - 40px);background:rgba(40,32,25,.78);color:#fffdf8;
+    padding:8px 16px;border-radius:10px;font-size:15px;display:none;z-index:7;text-align:center}
+  #bMem{background:#7a3e1d;color:#fffdf8;border-color:#7a3e1d}
+</style>
+<script>
+  // 加载提示 + 出错时把原因显示在屏幕上（手机上方便看）
+  window.__showErr = msg => { const d = document.getElementById('boot'); if(!d) return; d.style.display='flex';
+    d.querySelector('.t').textContent = '模型没能加载出来'; d.querySelector('.m').textContent = String(msg).slice(0,300); };
+  addEventListener('error', e => __showErr(e.message || e));
+  addEventListener('unhandledrejection', e => __showErr(e.reason && (e.reason.message || e.reason)));
+  setTimeout(()=>{ if(!window.__booted) __showErr('加载超过 25 秒还没完成。可能是网络慢，或这台手机的浏览器不支持 WebGL / 模块脚本。'); }, 25000);
+</script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#7a3e1d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="老家小院">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<script>if("serviceWorker" in navigator && /github\.io$|localhost/.test(location.hostname)) addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));</script>
+</head>
+<body>
+<div id="boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:#e7e1d6;z-index:50;font-size:15px;color:#3d342b;padding:24px;text-align:center">
+  <div class="t" style="font-size:18px;font-weight:600">老家小院 正在加载…</div><div class="m" style="font-size:13px;color:#7a6f63;max-width:420px">第一次打开要下载模型，手机上大概需要十几秒</div></div>
+<div id="c"></div>
+<div id="bar">
+  <button class="btn on" id="bOrbit">鸟瞰</button>
+  <button class="btn" id="bWalk">走进院子</button>
+  <button class="btn on" id="bLabel">标签</button>
+  <button class="btn" id="bEdit">编辑</button>
+  <button class="btn on" id="bDio">效果：沙盘</button>
+  <button class="btn" id="bSeason">季节：冬</button>
+  <button class="btn" id="bWeather">天气：阴</button>
+  <button class="btn on" id="bAnim">活动：开</button>
+  <button class="btn" id="bSound">声音：关</button>
+  <button class="btn" id="bInside">看屋里</button>
+  <button class="btn on" id="bUncle">大伯家：显示</button>
+  <span style="position:relative;display:inline-block"><button class="btn" id="bMem">▶ 回忆</button>
+    <span id="memMenu" style="display:none;position:absolute;top:110%;left:0;z-index:30;flex-direction:column;gap:6px;background:#fffdf8;padding:8px;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.18);white-space:nowrap">
+      <button class="btn" id="bStory">柿子蛇</button><button class="btn" id="bStory2">冬天洗红薯、烤红薯</button><button class="btn" id="bStory3">爸爸开拖拉机拉粮食</button><button class="btn" id="bStory4">过年</button></span></span>
+  <button class="btn" id="bShow">🎬 放映</button>
+  <button class="btn" id="bInfo">说明</button>
+  <label class="time">🕒 <input id="tod" type="range" min="5" max="22" step="0.1" value="15"><span id="todTxt">15:00</span><button class="btn sm" id="bTodPlay" title="让时间走起来" style="padding:2px 8px;margin-left:4px">⏵</button></label>
+</div>
+<div id="panel"><button class="x" id="px">×</button><div id="pc"></div></div>
+<div id="editbar"><button class="btn" id="bAdd">＋ 添加</button><button class="btn" id="bCopy">复制布局</button><button class="btn" id="bReset">全部复位</button></div>
+<div id="palette"></div>
+<div id="toast"></div>
+<div id="caption"></div>
+<div id="help">拖动旋转 · 滚轮/双指缩放 · 右键平移 · 点建筑看说明、写回忆</div>
+<div id="pad">
+  <span></span><button data-k="f">▲</button><span></span>
+  <button data-k="l">◀</button><button data-k="b">▼</button><button data-k="r">▶</button>
+</div>
+
+<script defer src="app.js?v=38daca78"></script>
+</body>
+</html>
