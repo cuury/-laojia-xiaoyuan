@@ -33461,7 +33461,8 @@ diffuseColor.rgb *= mix(` +
   Gr(!0);
   innerWidth < innerHeight && Ti && Fd();
   bM();
-  sn ? (document.body.classList.add("nolabels"), document.getElementById("bLabel").classList.remove("on")) : vg();
+  // 打开时不显示标签，想看点「标签」
+  (document.body.classList.add("nolabels"), document.getElementById("bLabel").classList.remove("on"), sn || vg());
   window.__booted = !0;
   document.getElementById("boot").style.display = "none";
 })();
