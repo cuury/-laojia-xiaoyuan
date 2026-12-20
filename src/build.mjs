@@ -1,9 +1,10 @@
-// 构建：src/app.src.js + src/extra.js → dist/app.js（压缩）
+// 构建：node build.mjs app.src.js extra.js stories.js … app.js（主程序 + 若干增强文件 → 压缩后的 app.js）
 import fs from "fs";
 import { transformSync } from "esbuild";
-const [src, extra, out] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const src = args[0], out = args[args.length - 1], extras = args.slice(1, -1);
 let a = fs.readFileSync(src, "utf8");
-const e = fs.readFileSync(extra, "utf8");
+const e = extras.map((f) => fs.readFileSync(f, "utf8")).join("\n");
 const mark = 'document.getElementById("boot").style.display = "none";\n})();';
 if (!a.includes(mark)) throw new Error("end marker not found");
 a = a.replace(mark, 'document.getElementById("boot").style.display = "none";\n' + e + "\n})();");
