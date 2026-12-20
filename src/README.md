@@ -3,12 +3,13 @@
 - `app.src.js`：主程序（含 three.js）。原始源码丢失后，从压缩版整理恢复，变量名是短名，对照表见 `extra.js` 开头。
 - `stories.js`：讲故事（家里人在手机上录音，用微信发过来）和听故事（stories/stories.json 里登记的录音，在对应地方显示 🎧）。
 - `play.js`：互动——点压水井压水、点鸡鸭撒米喂食、点家里人搭话、「👦 小时候」小孩视角。
+- `play2.js`：互动（二）——烧锅添柴、摇果树捡果子、堆雪人打雪仗、大黄狗跟着走、小时候的游戏（跳房子/滚铁环/抽陀螺/打弹珠）、院子里找东西。
 - `extra.js`：2026-12 新加的增强包（远景、树叶、墙面岁月感、水洼、夜晚、按季节穿衣、走路摆手、村子背景声、脚步声、进屋变闷、自动画质）。构建时插进主程序末尾。
 
 构建（在仓库根目录）：
 
 ```
 npm i esbuild
-node src/build.mjs src/app.src.js src/extra.js src/stories.js src/play.js app.js
+node src/build.mjs src/app.src.js src/extra.js src/stories.js src/play.js src/play2.js app.js
 python3 src/stamp.py .
 ```

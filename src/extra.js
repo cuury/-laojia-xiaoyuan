@@ -984,7 +984,7 @@
     window.__setQuality = (l) => { AQ.level = l; applyQuality(); };
 
     // 调试用（控制台里可以用）
-    window.__x = { cam: Le, ctl: Rt, scene: Ae, setTime: (h) => { bn.value = h; bi(h); }, weather: (w) => Ms(w), season: (s) => hi(s), walk: (on, o) => ws(on, o), dio: (on) => Gr(on), people, FAR, SND, groundKind, gk: (x, z) => { down.set(new w(x, 3, z), DOWN); down.far = 6; return down.intersectObjects([...Oi, ss], false).slice(0, 3).map((h) => (h.object === ss ? "GROUND" : h.object.userData.id) + "@" + h.point.y.toFixed(2)); } };
+    window.__x = { q, Zs, cam: Le, ctl: Rt, scene: Ae, setTime: (h) => { bn.value = h; bi(h); }, weather: (w) => Ms(w), season: (s) => hi(s), walk: (on, o) => ws(on, o), dio: (on) => Gr(on), people, FAR, SND, groundKind, gk: (x, z) => { down.set(new w(x, 3, z), DOWN); down.far = 6; return down.intersectObjects([...Oi, ss], false).slice(0, 3).map((h) => (h.object === ss ? "GROUND" : h.object.userData.id) + "@" + h.point.y.toFixed(2)); } };
 
     /* ---------- 每帧 ---------- */
     __extraTick = (dt) => {

@@ -21,6 +21,7 @@
 
     /* ---------- 点击识别（不影响原来的拖动、双击走路、点建筑看说明） ---------- */
     const ray = new zo(), ndc = new oe();
+    const EXTRA = [], MISS = [], PERSON = [];
     let down = null;
     wn.domElement.addEventListener("pointerdown", (e) => { down = { x: e.clientX, y: e.clientY, t: now() }; });
     function hitTest(cx, cy) {
@@ -35,6 +36,7 @@
         if (a.kind === "chicken" || a.kind === "duck") add(o, "bird", a.id);
       }
       for (const p of (X.people || [])) add(p.o, "person", p.id);
+      for (const f of EXTRA) for (const c of f() || []) c.o && c.o.visible !== false && cand.push(c);
       let best = null;
       for (const c of cand) {
         const h = ray.intersectObject(c.o, true).find((h) => { for (let n = h.object; n; n = n.parent) if (n.visible === false) return false; return true; });
@@ -44,7 +46,7 @@
       if (!best) {
         let bd = 0.45;
         for (const c of cand) {
-          if (c.kind !== "bird") continue;
+          if (c.kind !== "bird" && !c.small) continue;
           const p = c.o.getWorldPosition(new w()).setY(0.2);
           const d = ray.ray.distanceToPoint(p);
           if (d < bd) { bd = d; best = { ...c, d: p.distanceTo(Le.position), point: p }; }
@@ -61,11 +63,12 @@
       if (!d || e.target !== wn.domElement || Kt) return;
       if (Math.hypot(e.clientX - d.x, e.clientY - d.y) > 6 || now() - d.t > 0.6) return;
       const h = hitTest(e.clientX, e.clientY);
-      if (!h) return;
+      if (!h) { for (const f of MISS) try { f(e, ray); } catch (er) { console.warn(er); } return; }
       e.stopImmediatePropagation();
-      if (h.kind === "pump") pumpStroke();
+      if (h.handle) h.handle(h);
+      else if (h.kind === "pump") pumpStroke();
       else if (h.kind === "bird") scatterFeed(h.id, h.point);
-      else if (h.kind === "person") chat(h.id);
+      else if (h.kind === "person") { if (!PERSON.some((f) => f(h))) chat(h.id); }
     }, { capture: true });
 
     // 漂在空中的小提示（不跟着人）
@@ -324,5 +327,5 @@
       try { tickPump(dt); tickFeed(); tickChat(dt); tickKid(); }
       catch (e) { if (!window.__playErr) { window.__playErr = String((e && e.stack) || e); console.error(e); } }
     };
-    window.__play = { pumpStroke, scatterFeed, chat, LINES, FEED, PUMP, hitTest, birds: () => Lt.filter((a) => a.kind === "chicken" || a.kind === "duck").map((a) => a.id) };
+    window.__play = { addTarget: (f) => EXTRA.push(f), onMiss: (f) => MISS.push(f), onPerson: (f) => PERSON.push(f), floatText, agentOf, pumpStroke, scatterFeed, chat, LINES, FEED, PUMP, hitTest, birds: () => Lt.filter((a) => a.kind === "chicken" || a.kind === "duck").map((a) => a.id) };
   }
