@@ -905,7 +905,7 @@
       if (X.walk) {
         const p = Le.position, d = Math.hypot(p.x - me.last.x, p.z - me.last.z);
         if (d < 2) me.acc += d; me.last.copy(p);
-        if (me.acc > 0.68) {
+        if (me.acc > (window.__kid ? 0.48 : 0.68)) {
           me.acc = 0; me.side ^= 1;
           footstep(SND.step, t + 0.01, groundKind(p.x, p.z), 0.8 + me.side * 0.15);
         }
