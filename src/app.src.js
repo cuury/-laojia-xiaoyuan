@@ -28687,17 +28687,20 @@ diffuseColor.rgb *= mix(` +
     return null;
   }
   function Hg(n, e, t, i, s, r, a) {
+    if (n.passT > 0) return ((n.passT -= a), !1); // 堵太久了：侧身挤过去，别一直僵在那儿
     let o = IM(e, t, s, r);
     if (!o) return ((n.blockT = 0), !1);
+    if ((n.blockSum = (n.blockSum || 0) + a) > 5) return ((n.blockSum = 0), (n.blockT = 0), (n.passT = 1.6), !1);
     if (((n.blockT = (n.blockT || 0) + a), n.blockT > 0.7)) {
+      if (i[0] && i[0].det) return ((i.splice(0, 1)), (n.blockT = 0), (n.blockSum = 0), (n.passT = 1.6), !1); // 已经在绕了还堵：不再来回绕
       let l = t.position,
         [c, h] = o;
       for (let f of [1, -1]) {
         let d = l.x - h * f * 0.85 + c * 0.4,
           u = l.z + c * f * 0.85 + h * 0.4;
-        if (Wr(d, u) && bd(l.x, l.z, d, u)) return (i.unshift([d, u]), (n.blockT = 0), !1);
+        if (Wr(d, u) && bd(l.x, l.z, d, u)) return (i.unshift(Object.assign([d, u], { det: 1 })), (n.blockT = 0), !1);
       }
-      if (n.blockT > 4) return ((n.blockT = 0), !1);
+      if (n.blockT > 2.5) return ((n.blockT = 0), (n.blockSum = 0), (n.passT = 1.6), !1);
     }
     return !0;
   }
@@ -29121,7 +29124,7 @@ diffuseColor.rgb *= mix(` +
     });
     let t = e.map((i) => q[i].children.find((s) => s.isCSS2DObject && s.element.className === "lbl")).filter(Boolean);
     (t.forEach((i) => (i.visible = !1)),
-      qt || vn(new w(21, 0.6, 12.9), new w(15, 7.5, 6.8)),
+      qt || vn(new w(21.4, 0.7, 12.2), new w(24.6, 4.6, 19.2)),
       vt("那天，哥哥用线串了一串小柿子……"),
       await Promise.all([It("boy", [[17.2, 13.4]], 2.2), It("girl", [[22.7, 13]], 1.8), It("man", [[24.6, 9.4]], 1.8)]),
       Ln("girl", 20.5, 13.5),
@@ -30470,7 +30473,7 @@ diffuseColor.rgb *= mix(` +
       _n("man"),
       (q.man.userData.hands || []).forEach((u) => u.userData.rest && u.position.copy(u.userData.rest)),
       un(q.man),
-      vn(new w(19, 0.8, 9.5), new w(12.5, 9.5, 21), 2));
+      vn(new w(18.8, 0.9, 9.4), new w(14.6, 5.4, 18.4), 2));
     let a = [25.27, 7.65],
       o = (u) => new w(26.3 + (u % 2) * 0.66, 0.16 + Math.floor(u / 4) * 0.3, 4.9 + (Math.floor(u / 2) % 2) * 0.44),
       l = tr.find((u) => u.room === "main" && Math.abs(u.c.x - 25.27) < 0.6),
@@ -30523,7 +30526,7 @@ diffuseColor.rgb *= mix(` +
     (await Je(4),
       Ot("man", "今年收成不错！", 2.4, 2.3),
       Ot("boy", "我也来帮忙！", 2, 1.75),
-      It("boy", [[14.4, 12.2]], 1.6),
+      It("boy", [[15.3, 13.3]], 1.6),
       await Promise.all([f, d]),
       l && (await Je(0.5), (l.target = 0)),
       vt("粮食间里，粮食袋子码得整整齐齐"),

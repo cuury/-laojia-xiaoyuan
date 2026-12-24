@@ -385,7 +385,7 @@
         o.userData.upper && (o.userData.upper.rotation.z = 0);
         resetHands(a.id);
       });
-      if (!qt) vn(V3(5.4, 0.4, 10.8), V3(6.2, 9.6, 15.2), 1.6);
+      if (!qt) vn(V3(5.2, 0.4, 10.7), V3(8.6, 3.4, 16.4), 1.6);
       try { await GAMES[kind](); } catch (e) { console.warn(e); }
       props.forEach((m) => Ae.remove(m)); props.length = 0;
       ["boy", "girl"].forEach((id) => { dt[id] = null; resetHands(id); });

@@ -107,8 +107,8 @@
     function seasonFields(s) {
       // [小麦/稻, 油菜, 菜地, 休耕]
       const C = {
-        spring: [[0x8fbf4a, rowsTex], [0xffffff, speckTex], [0x6f9a3a, rowsTex], [0x9c8566, rowsTex]],
-        summer: [[0x4f8a2c, rowsTex], [0x5c8f30, rowsTex], [0x6a9c38, rowsTex], [0x7c8f4a, rowsTex]],
+        spring: [[0x93a862, rowsTex], [0xf2ead0, speckTex], [0x7f9558, rowsTex], [0x9c8566, rowsTex]],
+        summer: [[0x71894a, rowsTex], [0x7c9150, rowsTex], [0x869858, rowsTex], [0x8d8f5c, rowsTex]],
         autumn: [[0xc9a54a, rowsTex], [0xa78a56, rowsTex], [0x7d9440, rowsTex], [0x9a7f5c, rowsTex]],
         winter: [[0x7f9a52, rowsTex], [0x8d8f5a, rowsTex], [0x6f8a46, rowsTex], [0x8c7a60, rowsTex]],
         snow: [[0xeef0f2, rowsTex], [0xe8ebee, rowsTex], [0xe2e6ea, rowsTex], [0xeceef0, rowsTex]],
@@ -264,7 +264,7 @@
         const cw = poplar ? 1.6 + R() * 0.6 : ever ? 1.4 + R() * 0.5 : 2.4 + R() * 1.6;
         const ch = poplar ? h * 0.42 : ever ? h * 0.55 : cw * 0.85;
         p3.set(x, (poplar ? h * 0.58 : ever ? h * 0.48 : h * 0.62) + 0.2, z);
-        e3.set(R() * 3, R() * 3, R() * 3); q4.setFromEuler(e3);
+        e3.set(0, R() * 6, 0); q4.setFromEuler(e3);
         s3.set(cw, ch, cw);
         crown.setMatrixAt(i, mtx.compose(p3, q4, s3));
         trees.kinds.push({ poplar, ever, v: R() });
@@ -278,11 +278,11 @@
     }
     function seasonTrees(s) {
       const cr = trees.crown, z = new ft().makeScale(0, 0, 0);
-      const cols = { spring: [0x9ccc5a, 0x7fb24a], summer: [0x4f8a32, 0x3f7a2c], autumn: [0xc99a3a, 0x9a8a3a], winter: [0x6e6a52, 0x6e6a52], snow: [0xe8ecef, 0xe8ecef] }[s];
+      const cols = { spring: [0xa8bf6a, 0x8aa858], summer: [0x7d9a55, 0x66854a], autumn: [0xc99a3a, 0x9a8a3a], winter: [0x6e6a52, 0x6e6a52], snow: [0xe8ecef, 0xe8ecef] }[s];
       trees.kinds.forEach((k, i) => {
         const bare = (s === "winter" || s === "snow") && !k.ever;
         cr.setMatrixAt(i, bare ? z : trees.base[i]);
-        if (k.ever) tmpC.setHex(s === "snow" ? 0xc9d3d0 : 0x2f5236);
+        if (k.ever) tmpC.setHex(s === "snow" ? 0xc9d3d0 : 0x55705a);
         else tmpC.setHex(cols[0]).lerp(tmpC2.setHex(cols[1]), k.v);
         if (k.poplar && s === "autumn") tmpC.setHex(0xd9b84a).lerp(tmpC2.setHex(0xb8a040), k.v);
         tmpC.multiplyScalar(0.85 + k.v * 0.25);
@@ -457,6 +457,7 @@
           float ph = ip.x*1.7 + ip.z*1.3 + ip.y*0.9;
           transformed += vec3(sin(uTime*2.3+ph+position.y*3.0), sin(uTime*1.9+ph*1.3)*0.5, cos(uTime*1.7+ph+position.x*3.0)) * 0.10 * uWind;`,
         );
+        sh.fragmentShader = sh.fragmentShader.replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n normal = normalize(vNormal);"); // 叶子背面不发黑
       };
       mat.customProgramCacheKey = () => "leafsway";
     }
@@ -468,6 +469,28 @@
       m.geometry = clumpGeo;
       m.material = nm;
       m.customDepthMaterial = undefined;
+    }
+
+    // 露天的朝上的面：下雪积白、下雨打湿。uCov = 每个地方头顶上屋顶的高度，屋里、廊下不积雪
+    const covTex = new ei({ data: new Uint8Array(4).fill(255), width: 1, height: 1 }, undefined, 1001, 1001, 1006, 1006);
+    covTex.isDataTexture = true; covTex.generateMipmaps = false; covTex.needsUpdate = true;
+    const ENVU = { uSnow: { value: 0 }, uWet: { value: 0 }, uCov: { value: covTex } };
+    const ENV_FS = `{
+      float roof = texture2D(uCov, (vWP.xz - vec2(${vs.x0.toFixed(1)}, ${vs.z0.toFixed(1)})) / vec2(${(vs.nx * vs.cs).toFixed(2)}, ${(vs.nz * vs.cs).toFixed(2)})).r * 10.0;
+      xOpen = smoothstep(0.25, 0.6, vWN.y) * step(vWP.y - 0.15, roof);
+      float sn = uSnow * smoothstep(0.36, 0.6, vWN.y + (xn(vWP.xz * 3.1) - 0.5) * 0.3) * step(vWP.y - 0.15, roof);
+      diffuseColor.rgb = mix(diffuseColor.rgb * (1.0 - 0.3 * uWet * xOpen), vec3(0.86, 0.88, 0.91), sn);
+    }`;
+    let covY = null;
+    function tickEnv(dt) {
+      const sn1 = X.season === "snow" ? 1 : 0, w1 = X.rain > 0 && !sn1 ? 1 : 0;
+      ENVU.uSnow.value = sn1; ENVU.uWet.value += (w1 - ENVU.uWet.value) * Math.min(1, dt * (w1 ? 0.35 : 0.05));
+      if ((sn1 || w1) && !vs.built) Eb();
+      if (vs.y && vs.y !== covY) {
+        covY = vs.y; const d = new Uint8Array(vs.nx * vs.nz * 4);
+        for (let i = 0; i < covY.length; i++) d[i * 4] = covY[i] > 9.9 ? 255 : Math.round(covY[i] * 25.5), d[i * 4 + 3] = 255;
+        covTex.image = { data: d, width: vs.nx, height: vs.nz }; covTex.needsUpdate = true; covTex.dispose();
+      }
     }
 
     /* ---------- 3. 墙和地面的岁月感：墙根青苔、泥点、雨水痕；雨后水洼 ---------- */
@@ -484,7 +507,7 @@
         float xh(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
         float xn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
           return mix(mix(xh(i),xh(i+vec2(1,0)),f.x), mix(xh(i+vec2(0,1)),xh(i+vec2(1,1)),f.x), f.y); }`;
-      const age = (mat) => {
+      const age = (mat, dirt) => {
         const prev = mat.onBeforeCompile;
         mat.onBeforeCompile = (sh, r) => {
           prev && prev(sh, r);
@@ -499,9 +522,11 @@
               vWN = normalize(mat3(modelMatrix) * objectNormal);
             #endif`,
           );
-          sh.fragmentShader = "varying vec3 vWP; varying vec3 vWN;\n" + NOISE + "\n" + sh.fragmentShader.replace(
+          Object.assign(sh.uniforms, ENVU);
+          sh.fragmentShader = (dirt ? "#define XDIRT\n" : "") + "varying vec3 vWP; varying vec3 vWN;\nuniform float uSnow, uWet; uniform sampler2D uCov; float xOpen = 0.0;\n" + NOISE + "\n" + sh.fragmentShader.replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n roughnessFactor = mix(roughnessFactor, 0.35, uWet * xOpen);").replace(
             "#include <color_fragment>",
             `#include <color_fragment>
+            #ifdef XDIRT
             {
               float vert = 1.0 - abs(vWN.y);
               float along = vWP.x + vWP.z;
@@ -511,7 +536,7 @@
               // 墙根：泥点 + 青苔
               float hb = 0.22 + 0.4*xn(vec2(along*0.8, 3.7));
               float base = (1.0 - smoothstep(0.0, hb, vWP.y)) * vert;
-              float speck = step(0.62, xh(floor(vec2(along*28.0, vWP.y*28.0))));
+              float speck = smoothstep(0.45, 0.75, xn(vec2(along*17.0, vWP.y*17.0)))*0.8 + 0.2;
               diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42,0.36,0.29), base*0.45*speck);
               float moss = base * smoothstep(0.35, 0.75, xn(vec2(along*1.7, vWP.y*2.0 + 9.0)));
               diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb*vec3(0.55,0.68,0.45), moss*0.8);
@@ -519,11 +544,13 @@
               float st = smoothstep(0.58, 0.92, xn(vec2(along*5.0, vWP.y*0.18)));
               st *= vert * smoothstep(0.4, 1.4, vWP.y);
               diffuseColor.rgb *= 1.0 - 0.16*st;
-            }`,
+            }
+            #endif
+            ${ENV_FS}`,
           );
         };
         const key0 = mat.customProgramCacheKey ? mat.customProgramCacheKey.bind(mat) : () => "";
-        mat.customProgramCacheKey = () => key0() + "|aged";
+        mat.customProgramCacheKey = () => key0() + "|aged" + (dirt ? 1 : 0);
         mat.needsUpdate = true;
       };
       const done = new Set();
@@ -531,7 +558,7 @@
         if (m.userData && m.userData.id && /road|yard|garden|crops|dryingmat|pool$/.test(m.userData.id)) continue;
         for (const mat of [].concat(m.material)) {
           if (!mat || done.has(mat) || skip.has(mat) || mat.transparent || !mat.isMeshStandardMaterial) continue;
-          done.add(mat); age(mat);
+          done.add(mat); age(mat, !/tractor|bike|chair|table|tool|cot|ladder|dinner|laundry|vats|tree|poplar|persimmon|pear|jujube|corn|hay|wood|cart/.test((m.userData && m.userData.id) || ""));
         }
       }
       window.__agedCount = done.size;
@@ -720,6 +747,7 @@
       }
     }
     function dressFor(s) {
+      if (window.__ppl) return window.__ppl(s); // 新版人物自己换衣服（people.js）
       const cold = s === "winter" || s === "snow", hot = s === "summer";
       for (const p of people) {
         p.torso.scale.set(p.baseScale.x * (cold ? 1.22 : 1), p.baseScale.y * (cold ? 1.03 : 1), p.baseScale.z * (cold ? 1.22 : 1));
@@ -950,8 +978,8 @@
     const levels = [
       { pr: 0.85, shadow: false, far: false },
       { pr: 1, shadow: false, far: true },
-      { pr: 1.25, shadow: false, far: true },
-      { pr: 2, shadow: true, far: true },
+      { pr: 1.25, shadow: true, far: true },
+      { pr: LOW ? 1.6 : 2, shadow: true, far: true },
     ];
     function applyQuality() {
       const L = levels[AQ.level];
@@ -981,10 +1009,11 @@
       else if (fps > 55) { AQ.bad = 0; if (++AQ.good >= 3 && AQ.level < AQ.max) { AQ.level++; AQ.good = 0; applyQuality(); } }
       else { AQ.good = 0; AQ.bad = 0; }
     }
+    window.__env = { trees, clumpGeo, leafTex, swayLeaves, hills, lits, houseSpots, FAR, U, X, puddles, get bd() { return [solidParts, ghostParts]; }, noBd() { solidParts.concat(ghostParts).forEach((o) => o.parent && o.parent.remove(o)); solidParts = []; ghostParts = []; } };
     window.__setQuality = (l) => { AQ.level = l; applyQuality(); };
 
     // 调试用（控制台里可以用）
-    window.__x = { q, Zs, cam: Le, ctl: Rt, scene: Ae, setTime: (h) => { bn.value = h; bi(h); }, weather: (w) => Ms(w), season: (s) => hi(s), walk: (on, o) => ws(on, o), dio: (on) => Gr(on), people, FAR, SND, groundKind, gk: (x, z) => { down.set(new w(x, 3, z), DOWN); down.far = 6; return down.intersectObjects([...Oi, ss], false).slice(0, 3).map((h) => (h.object === ss ? "GROUND" : h.object.userData.id) + "@" + h.point.y.toFixed(2)); } };
+    window.__x = { q, Zs, r: wn, inside: () => document.getElementById('bInside').click(), cam: Le, ctl: Rt, scene: Ae, setTime: (h) => { bn.value = h; bi(h); }, weather: (w) => Ms(w), season: (s) => hi(s), walk: (on, o) => ws(on, o), dio: (on) => Gr(on), people, FAR, SND, groundKind, gk: (x, z) => { down.set(new w(x, 3, z), DOWN); down.far = 6; return down.intersectObjects([...Oi, ss], false).slice(0, 3).map((h) => (h.object === ss ? "GROUND" : h.object.userData.id) + "@" + h.point.y.toFixed(2)); } };
 
     /* ---------- 每帧 ---------- */
     __extraTick = (dt) => {
@@ -993,6 +1022,7 @@
       U.wind.value = 0.35 + X.wind * 1.6;
       try {
         tickFar(dt);
+        tickEnv(dt);
         tickPuddles(dt);
         tickNight(dt);
         tickArms();
