@@ -28485,22 +28485,58 @@ diffuseColor.rgb *= mix(` +
       "utreeN",
     ]),
     jw = new Zt();
-  function id(n, e, t, i, s) {
+  function id(n, e, t, i, s, low) {
     let r = wt,
       a = Math.max(0, Math.floor((n - s - r.x0) / r.cs)),
       o = Math.min(r.nx - 1, Math.floor((e + s - r.x0) / r.cs)),
       l = Math.max(0, Math.floor((t - s - r.z0) / r.cs)),
       c = Math.min(r.nz - 1, Math.floor((i + s - r.z0) / r.cs));
-    for (let h = l; h <= c; h++) for (let f = a; f <= o; f++) r.grid[h * r.nx + f] = 1;
+    for (let h = l; h <= c; h++) for (let f = a; f <= o; f++) r.grid[h * r.nx + f] || (r.grid[h * r.nx + f] = 1);
+    if (low) return; // 小板凳之类的矮东西，挨着走没关系
+    // 1 = 挨着东西的边上（挤一挤能过）；2 = 东西本身（墙、家具），谁也不能过
+    let hc = (x0, x1, org) => {
+        let m = (x0 + x1) / 2;
+        return [Math.floor((Math.min(x0 + 0.04, m) - org) / r.cs), Math.floor((Math.max(x1 - 0.04, m) - org) / r.cs)];
+      },
+      [ha, hb] = hc(n, e, r.x0),
+      [hd, he] = hc(t, i, r.z0);
+    for (let h = Math.max(0, hd); h <= Math.min(r.nz - 1, he); h++)
+      for (let f = Math.max(0, ha); f <= Math.min(r.nx - 1, hb); f++) r.grid[h * r.nx + f] = 2;
   }
+  // 屋里能走，门洞能过；正屋的两扇门平时关着，只有要进出屋的人才算能过
+  function carveRooms() {
+    if (typeof Lb == "undefined" || !Lb) return;
+    let r = wt,
+      each = (x0, x1, z0, z1, f) => {
+        for (let h = Math.ceil((z0 - r.z0) / r.cs - 0.5); (h + 0.5) * r.cs + r.z0 < z1; h++)
+          for (let c = Math.ceil((x0 - r.x0) / r.cs - 0.5); (c + 0.5) * r.cs + r.x0 < x1; c++) f(h * r.nx + c);
+      };
+    for (let k of ["main", "kitchen"]) {
+      let m = Lb[k];
+      each(m.x0, m.x1, m.z0, m.z1, (i) => (r.grid[i] = 1));
+      each(m.x0 + 0.2, m.x1 - 0.2, m.z0 + 0.2, m.z1 - 0.2, (i) => (r.grid[i] = 0));
+      for (let [x, gaps] of m.parts || [])
+        each(x - 0.14, x + 0.14, m.z0 - 0.2, m.z1 + 0.2, (i) => {
+          let z = (((i / r.nx) | 0) + 0.5) * r.cs + r.z0;
+          r.grid[i] = gaps.some(([p, o]) => z > p + 0.08 && z < o - 0.08) ? 1 : 2;
+        });
+    }
+    each(26.9, 27.55, 9.2, 9.6, (i) => (r.grid[i] = 1));
+  }
+  var inMain = (x, z) => x > 11.7 && x < 32.8 && z > 1.1 && z < 7.05;
   function Lg() {
     let n = wt;
     n.grid = new Uint8Array(n.nx * n.nz);
-    let e = 0.24;
+    let e = 0.24,
+      shell = (t) => t === "main" || t === "kitchen";
     Ae.updateMatrixWorld(!0);
+    // 先画两座房子的外壳，再把屋里和门洞掏空，然后画屋里的家具和外面别的东西
+    for (let t of yn) shell(t.id) && t[3] - t[2] > 2 && id(t[0], t[1], t[2], t[3], e);
+    carveRooms();
     for (let [t, i] of Object.entries(q)) {
-      let s = Tn(t);
-      if (!(ra.has(s) || !i.visible)) {
+      let s = Tn(t),
+        inside = t.startsWith("inside#");
+      if (!(shell(t) || (ra.has(s) && !inside) || (!i.visible && !inside))) {
         if (Dg.has(s)) {
           i.traverse((r) => {
             if (!r.isMesh || !r.visible) return;
@@ -28519,7 +28555,7 @@ diffuseColor.rgb *= mix(` +
           if (!r.isMesh || !r.visible || !r.geometry) return;
           let a = !0;
           for (let o = r; o; o = o.parent)
-            if (!o.visible) {
+            if (!o.visible && !(inside && o === i)) {
               a = !1;
               break;
             }
@@ -28529,12 +28565,38 @@ diffuseColor.rgb *= mix(` +
                 o.min.y > 1.75 ||
                 o.max.x - o.min.x > 60 ||
                 o.max.z - o.min.z > 60 ||
-                id(o.min.x, o.max.x, o.min.z, o.max.z, e);
+                id(o.min.x, o.max.x, o.min.z, o.max.z, inside ? 0.12 : e, o.max.y < 0.45);
             });
         });
       }
     }
-    for (let t of yn) t.off || (t.id && ra.has(Tn(t.id))) || id(t[0], t[1], t[2], t[3], e);
+    for (let t of yn)
+      t.off || (shell(t.id) && t[3] - t[2] > 2) || (t.id && ra.has(Tn(t.id))) || id(t[0], t[1], t[2], t[3], e);
+    n.doors = [];
+    for (let d of tr || [])
+      if (d.room === "main")
+        for (let h = 0; h < n.nz; h++) {
+          let z = (h + 0.5) * n.cs + n.z0;
+          if (z < 6.5 || z > 7.5) continue;
+          for (let c = 0; c < n.nx; c++) {
+            let x = (c + 0.5) * n.cs + n.x0;
+            Math.abs(x - d.c.x) < 0.34 && ((n.grid[h * n.nx + c] = 2), n.doors.push(h * n.nx + c));
+          }
+        }
+    // 给连得通的地方编号，走不到的地方一眼就知道，不用满院子试
+    let cp = (n.comp = new Int32Array(n.nx * n.nz)),
+      st2 = [],
+      no = 0;
+    for (let c0 = 0; c0 < cp.length; c0++) {
+      if (cp[c0] || n.grid[c0] === 2) continue;
+      ((cp[c0] = ++no), st2.push(c0));
+      while (st2.length) {
+        let c = st2.pop(),
+          x = c % n.nx;
+        for (let j of [x ? c - 1 : -1, x < n.nx - 1 ? c + 1 : -1, c - n.nx, c + n.nx])
+          j >= 0 && j < cp.length && !cp[j] && n.grid[j] !== 2 && ((cp[j] = no), st2.push(j));
+      }
+    }
     ((n.dirty = !1), n.ver++);
   }
   function Md(n, e) {
@@ -28556,27 +28618,66 @@ diffuseColor.rgb *= mix(` +
     }
     return !0;
   }
+  // 是不是墙或家具本身
+  function isWall(n, e) {
+    (!wt.grid || wt.dirty) && Lg();
+    let t = Md(n, e);
+    return t >= 0 && wt.grid[t] === 2;
+  }
+  // 两点之间的直线会不会碰到墙
+  function hitsWall(n, e, t, i) {
+    let s = Math.hypot(t - n, i - e),
+      r = Math.max(1, Math.ceil(s / 0.05));
+    for (let a = 1; a <= r; a++) if (isWall(n + ((t - n) * a) / r, e + ((i - e) * a) / r)) return !0;
+    return !1;
+  }
   function Wm(n, e) {
-    if (Wr(n, e)) return [n, e];
+    if (!isWall(n, e)) return [n, e];
     for (let t = 0.2; t < 4; t += 0.2)
       for (let i = 0; i < 20; i++) {
         let s = (i / 20) * Math.PI * 2,
           r = n + Math.cos(s) * t,
           a = e + Math.sin(s) * t;
-        if (Wr(r, a)) return [r, a];
+        if (!isWall(r, a)) return [r, a];
       }
     return null;
   }
+  // 进出正屋的人：门洞临时算能过
   function CM(n, e, t, i) {
+    (!wt.grid || wt.dirty) && Lg();
+    let dd = wt.doors && inMain(n, e) !== inMain(t, i) ? wt.doors : null;
+    dd && dd.forEach((c) => (wt.grid[c] = 1));
+    let p = CM2(n, e, t, i, !!dd);
+    dd && dd.forEach((c) => (wt.grid[c] = 2));
+    return p;
+  }
+  function CM2(n, e, t, i, open) {
     if (((!wt.grid || wt.dirty) && Lg(), Wr(n, e) && Wr(t, i) && bd(n, e, t, i))) return [[t, i]];
     let s = Wm(n, e),
       r = Wm(t, i);
-    if (!s || !r) return [[t, i]];
+    if (!s || !r) return [[n, e]];
     let a = wt,
       o = a.nx,
       l = Md(s[0], s[1]),
       c = Md(r[0], r[1]);
-    if (l < 0 || c < 0) return [[t, i]];
+    if (l < 0 || c < 0) return hitsWall(n, e, t, i) ? [[n, e]] : [[t, i]];
+    // 目的地被墙隔开了：改去墙这边离它最近的地方
+    if (!open && a.comp[l] !== a.comp[c]) {
+      let cx = c % o,
+        cz = (c / o) | 0,
+        bd2 = 1e9,
+        bc = l;
+      for (let j = 0; j < a.comp.length; j++)
+        if (a.comp[j] === a.comp[l]) {
+          let dx = (j % o) - cx,
+            dz = ((j / o) | 0) - cz,
+            d2 = dx * dx + dz * dz;
+          d2 < bd2 && ((bd2 = d2), (bc = j));
+        }
+      ((c = bc), (t = a.x0 + ((c % o) + 0.5) * a.cs), (i = a.z0 + (((c / o) | 0) + 0.5) * a.cs));
+    }
+    let bT = l,
+      bG = 1e9;
     let h = new Float32Array(a.nx * a.nz).fill(1e9),
       f = new Int32Array(a.nx * a.nz).fill(-1),
       d = new Uint8Array(a.nx * a.nz),
@@ -28617,7 +28718,7 @@ diffuseColor.rgb *= mix(` +
     ((h[l] = 0), p(l, g(l)));
     let y = !1,
       v = 0;
-    for (; u.length && v++ < 9e4;) {
+    for (; u.length && v++ < 2.2e5;) {
       let [, T] = _();
       if (d[T]) continue;
       if (((d[T] = 1), T === c)) {
@@ -28626,6 +28727,7 @@ diffuseColor.rgb *= mix(` +
       }
       let U = T % o,
         N = (T / o) | 0;
+      { let gg = g(T); gg < bG && ((bG = gg), (bT = T)); }
       for (let k = -1; k <= 1; k++)
         for (let D = -1; D <= 1; D++) {
           if (!D && !k) continue;
@@ -28633,12 +28735,13 @@ diffuseColor.rgb *= mix(` +
             G = N + k;
           if (H < 0 || G < 0 || H >= o || G >= a.nz) continue;
           let j = G * o + H;
-          if (a.grid[j] || d[j] || (D && k && (a.grid[N * o + H] || a.grid[G * o + U]))) continue;
-          let J = h[T] + (D && k ? 1.414 : 1);
+          if (a.grid[j] === 2 || d[j] || (D && k && (a.grid[N * o + H] === 2 || a.grid[G * o + U] === 2))) continue;
+          let J = h[T] + (D && k ? 1.414 : 1) * (a.grid[j] ? 4 : 1);
           J < h[j] && ((h[j] = J), (f[j] = T), p(j, J + g(j)));
         }
     }
-    if (!y) return [[t, i]];
+    // 走不到就停在离得最近的地方，绝不直着穿过去
+    if (!y) c = bT;
     let S = [];
     for (
       let T = c;
@@ -28653,19 +28756,22 @@ diffuseColor.rgb *= mix(` +
     for (Math.hypot(s[0] - n, s[1] - e) > 0.05 && E.push(s.slice()); M < S.length - 1;) {
       let T = M + 1;
       for (let U = S.length - 1; U > M + 1; U--)
-        if (bd(b, I, S[U][0], S[U][1])) {
+        if (bd(b, I, S[U][0], S[U][1]) || (U - M < 9 && !hitsWall(b, I, S[U][0], S[U][1]))) {
           T = U;
           break;
         }
       (E.push(S[T].slice()), (b = S[T][0]), (I = S[T][1]), (M = T));
     }
-    return (E.push([t, i]), E);
+    return (y && !hitsWall(b, I, t, i) && E.push([t, i]), E.length || E.push([n, e]), E);
   }
   function wd(n, e, t) {
     let i = [],
       s = n,
       r = e;
-    for (let a of t) (i.push(...CM(s, r, a[0], a[1])), (s = a[0]), (r = a[1]));
+    for (let a of t) {
+      let p = CM(s, r, a[0], a[1]);
+      (i.push(...p), ([s, r] = p[p.length - 1]));
+    }
     return i;
   }
   var PM = () => Object.entries(q).filter(([n, e]) => ra.has(Tn(n)) && e.visible),
@@ -28895,7 +29001,10 @@ diffuseColor.rgb *= mix(` +
         let l = Math.min(o, i.speed * n),
           c = t.position.x + (r / o) * l,
           h = t.position.z + (a / o) * l;
-        if (!nd(c, h, e.id, 0.22) && nd(t.position.x, t.position.z, e.id, 0.22)) {
+        if (
+          (!nd(c, h, e.id, 0.22) && nd(t.position.x, t.position.z, e.id, 0.22)) ||
+          (isWall(c, h) && !isWall(t.position.x, t.position.z))
+        ) {
           ((e.target = null), (e.wait = 0.4));
           continue;
         }
@@ -29201,7 +29310,7 @@ diffuseColor.rgb *= mix(` +
         ((i.scripted = !1),
         (i.wait = 2 + Math.random() * 2),
         i.cold && ((i.cold.path = null), (i.cold.wait = 0)),
-        i.kind === "routine" && ((i.path = [[19.4, 8.95]]), (i.to = "porch"), (i.wait = 0)));
+        i.kind === "routine" && ((i.path = null), (i.wait = 0)));
     ((Lr = !1), (n.textContent = "柿子蛇"));
   }
   document.getElementById("bStory").onclick = BM;
@@ -30174,13 +30283,12 @@ diffuseColor.rgb *= mix(` +
       await It(
         "boy",
         [
-          [28.9, 10.3],
-          [29.4, 12.4],
-          [30.7, 12.35],
+          [28.9, 10.5],
+          [29.75, 11.75],
         ],
         1.2,
       ),
-      (q.boy.rotation.y = Math.PI / 2),
+      (q.boy.rotation.y = 0),
       (Hi.visible = !1),
       (Hi.userData.follow = null),
       (Sd = !0),
@@ -30194,10 +30302,7 @@ diffuseColor.rgb *= mix(` +
       }),
       await It(
         "boy",
-        [
-          [29.4, 12.4],
-          [29.2, 11.6],
-        ],
+        [[29.3, 10.75]],
         1.2,
       ),
       (q.boy.rotation.y = 0),
@@ -30217,7 +30322,7 @@ diffuseColor.rgb *= mix(` +
         [25, 10.6],
         [26.7, 9.35],
         [27.7, 9.35],
-        [28.6, 11.9],
+        [28.55, 10.95],
       ],
       1.5,
     ).then(() => {
@@ -30274,7 +30379,7 @@ diffuseColor.rgb *= mix(` +
         ((o.scripted = !1),
         (o.wait = 1 + Math.random() * 2),
         o.cold && ((o.cold.path = null), (o.cold.wait = 0), (o.cold.at = null)),
-        o.kind === "routine" && ((o.path = [o.W[o.start].p.slice()]), (o.to = o.start), (o.wait = 0)));
+        o.kind === "routine" && ((o.path = null), (o.to = o.start), (o.wait = 0)));
     ((Ur = !1), (n.textContent = "冬天洗红薯、烤红薯"));
   }
   document.getElementById("bStory2").onclick = WM;
@@ -30566,7 +30671,7 @@ diffuseColor.rgb *= mix(` +
         ((u.scripted = !1),
         (u.wait = 1 + Math.random() * 2),
         u.cold && ((u.cold.path = null), (u.cold.wait = 0), (u.cold.at = null)),
-        u.kind === "routine" && ((u.path = [u.W[u.start].p.slice()]), (u.to = u.start), (u.wait = 0)));
+        u.kind === "routine" && ((u.path = null), (u.to = u.start), (u.wait = 0)));
     ((Hr = !1), (n.textContent = "爸爸开拖拉机拉粮食"));
   }
   document.getElementById("bStory3").onclick = () => {
@@ -32493,7 +32598,7 @@ diffuseColor.rgb *= mix(` +
         ((c.scripted = !1),
         (c.wait = 1 + Math.random() * 2),
         c.cold && ((c.cold.path = null), (c.cold.wait = 0), (c.cold.at = null)),
-        c.kind === "routine" && ((c.path = [c.W[c.start].p.slice()]), (c.to = c.start), (c.wait = 0)));
+        c.kind === "routine" && ((c.path = null), (c.to = c.start), (c.wait = 0)));
     ((Qo = !1), (n.textContent = "过年"));
   }
   document.getElementById("bStory4").onclick = () => {

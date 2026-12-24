@@ -115,6 +115,7 @@
         house(K, new ft().setPosition(cx, 0, cz), W, D, !!two, r, true);
         const m = K.mesh(kitMat); m.castShadow = m.receiveShadow = true; Bd.add(m);
         const gm = new B(m.geometry, new Gt({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false })); gm.visible = false; Bd.add(gm);
+        yn.push(Object.assign([x0, x1, z0, z1], { id: undefined })); // 邻居的房子不能走穿
         NEAR.push({ m, gm, box: new Zt(new w(x0 - 0.5, 0, z0 - 0.5), new w(x1 + 0.5, two ? 7.2 : 5.2, z1 + 0.5)) });
       }
       const lm = litGeo.mesh(new Gt({ color: 0x55626c, emissive: 0xffc46b, emissiveIntensity: 0, roughness: 0.4 }));
@@ -352,11 +353,140 @@
       }
     };
 
+    /* ---------- 自己走进院子：不穿墙、不穿篱笆、不穿拖拉机 ----------
+     * 在膝盖、腰、头三个高度把场景横着切一刀，得到所有墙的平面线条；离线条太近就不让再往前走 */
+    const WALL = { H: new Map(), key: "", n: 0 }, OUT = WALL.H, IN = new Map();
+    {
+      const skip = /^(man|woman|boy|girl|chicken|duck|sow|piglet|dog|ukid|ucard|ucook|usweep|uelder|ucart|udog|uchick|uduck|upig|dahuang|laundry|linecorn|festdecor|crops|seedling|yard|road|inside|walkupper)/;
+      const v = [new w(), new w(), new w()], hs = [0.5, 1.0, 1.45], box = new Zt();
+      const add = (x0, z0, x1, z1) => {
+        const s = [x0, z0, x1, z1]; WALL.n++;
+        for (let i = Math.floor(Math.min(x0, x1)); i <= Math.floor(Math.max(x0, x1)); i++) for (let k = Math.floor(Math.min(z0, z1)); k <= Math.floor(Math.max(z0, z1)); k++) { const c = i * 4096 + k, l = WALL.H.get(c); l ? l.push(s) : WALL.H.set(c, [s]); }
+      };
+      const build = () => {
+        const at = (o) => (o ? o.position.x.toFixed(1) + "," + o.position.z.toFixed(1) + o.visible : "");
+        const key = [xt, wt.lastEdit, at(q.uncle), at(q.tractor)].join("|");
+        if (key === WALL.key) return;
+        WALL.key = key; OUT.clear(); IN.clear(); WALL.n = 0; Ae.updateMatrixWorld(true);
+        let leafy = false; // 树叶可以拨开走，铁门和菜园的网不行
+        const cut = (m) => {
+          if (!m.isMesh || m.isInstancedMesh || m.isSkinnedMesh || !m.geometry || (m.material && (m.material.visible === false || (leafy && m.material.alphaTest > 0)))) return;
+          for (let o = m; o; o = o.parent) if (!o.visible) return;
+          m.geometry.boundingBox || m.geometry.computeBoundingBox(); box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld);
+          if (box.max.y < 0.5 || box.min.y > 1.45 || box.max.x - box.min.x > 200) return;
+          const P2 = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : P2.count;
+          for (let i = 0; i < n; i += 3) {
+            for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(P2, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);
+            if (Math.max(v[0].y, v[1].y, v[2].y) < 0.5 || Math.min(v[0].y, v[1].y, v[2].y) > 1.45) continue;
+            for (const h of hs) {
+              let c = 0, x0 = 0, z0 = 0, x1 = 0, z1 = 0;
+              for (let k = 0; k < 3; k++) {
+                const a = v[k], b = v[(k + 1) % 3];
+                if (a.y < h !== b.y < h) { const t = (h - a.y) / (b.y - a.y), x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t; if (c++) { x1 = x; z1 = z; } else { x0 = x; z0 = z; } }
+              }
+              if (c === 2 && Math.hypot(x1 - x0, z1 - z0) > 0.015) add(x0, z0, x1, z1);
+            }
+          }
+        };
+        WALL.H = OUT; for (const id in q) if (q[id] && q[id].visible && !skip.test(id)) { leafy = !/^(gate|garden|uncle)/.test(id); q[id].traverse(cut); }
+        // 屋里的床、桌、灶台另放一张表，进了屋才用
+        WALL.H = IN; for (const id in q) if (id.startsWith("inside#") && q[id]) { const vis = q[id].visible; q[id].visible = true; q[id].traverse(cut); q[id].visible = vis; }
+        WALL.H = OUT;
+      };
+      const dist = (x, z, H = OUT) => {
+        let b = 9;
+        for (let i = Math.floor(x - 0.4); i <= Math.floor(x + 0.4); i++) for (let k = Math.floor(z - 0.4); k <= Math.floor(z + 0.4); k++) {
+          const l = H.get(i * 4096 + k); if (!l) continue;
+          for (const s of l) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); if (d < b) b = d; }
+        }
+        return b;
+      };
+      const Sh0 = Sh, RAD = 0.22;
+      Sh = (x, z) => {
+        build();
+        const p = Le.position, H = window.__room ? IN : OUT, R = window.__room ? 0.15 : RAD, d = dist(x, z, H);
+        // 已经贴着墙（比如东西刚挪过来）：只许往外走
+        if (d < R) { const d0 = Math.hypot(p.x - x, p.z - z) < 0.6 ? dist(p.x, p.z, H) : 9; return !(d0 < R && d > d0 && d > 0.05); }
+        return Sh0(x, z);
+      };
+      WALL.dist = dist; WALL.build = build;
+    }
+
+    /* ---------- 点门进屋：先绕到门口，再从门里进去（以前是直着飘过去，会穿墙） ---------- */
+    Hb = function (n) {
+      if (Zo) return;
+      const e = wi === n.room, main = n.room === "main", P0 = Le.position;
+      const outP = main ? [n.c.x, n.z + 0.95] : [26.3, 9.35], inP = main ? [n.c.x, n.z - 1.5] : [28.6, 9.4];
+      const goal = e ? inP : outP, last = e ? outP : inP;
+      // 已经在门的正前方就直接进；否则先走到门口
+      const front = main ? Math.abs(P0.x - n.c.x) < 0.35 && Math.abs(P0.z - n.z) < 2 : Math.abs(P0.z - 9.35) < 0.25 && Math.abs(P0.x - 27.2) < 2;
+      const pts = front ? [] : wd(P0.x, P0.z, [goal]);
+      const line = [[P0.x, P0.z], ...pts, ...(!front && Math.hypot(pts[pts.length - 1][0] - goal[0], pts[pts.length - 1][1] - goal[1]) > 0.1 ? [goal] : []), last];
+      const cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+      const L = cum[cum.length - 1];
+      Zo = { t: 0, dur: Math.max(1.1, Math.min(4.5, L / 2.8)), line, cum, L, d: n, leaving: e, yaw: main ? (e ? Math.PI : 0) : e ? Math.PI / 2 : -Math.PI / 2 };
+    };
+    const Nb0 = Nb;
+    Nb = function (dt) {
+      const z = Zo;
+      if (!z || !z.line) return Nb0(dt);
+      Zo = null; { const keep = wi; wi = null; Nb0(dt); wi = keep; } // 门扇照旧开合
+      z.t += dt;
+      const n = z.line.length, k = Math.min(1, z.t / z.dur), s = z.L * (k * k * (3 - 2 * k)), last = z.cum[n - 2];
+      let i = 1; while (i < n - 1 && z.cum[i] < s) i++;
+      const a = z.line[i - 1], b = z.line[i], u = Math.min(1, (s - z.cum[i - 1]) / Math.max(1e-6, z.cum[i] - z.cum[i - 1]));
+      Le.position.set(a[0] + (b[0] - a[0]) * u, 1.6, a[1] + (b[1] - a[1]) * u);
+      const yaw = s > last - 0.8 || Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3 ? z.yaw : Math.atan2(-(b[0] - a[0]), -(b[1] - a[1]));
+      vi = Sc(vi, yaw, Math.min(1, dt * 5));
+      if (!z.opened && s > last - 1.6) { // 快到门口，门先打开
+        z.opened = true; z.d.target = 1; z.d.auto = 0;
+        if (Un && Re) Dn(Mn(z.d.c, Re.master), Re.ac.currentTime + 0.02, 0.5, "triangle", 0, 0, 0.08, { bp: 700, q: 5, curve: new Float32Array([320, 380, 300, 420, 350]) });
+      }
+      if (!z.leaving && wi !== z.d.room && s > last - 0.4) { wi = z.d.room; window.__room = wi; iu = z.d; sx(true); }
+      if (wi) { Es.position.set(Le.position.x, 2.15, Math.min(Le.position.z, wi === "main" ? 5.2 : 11.5)); Es.intensity = 5 + oa * 4; }
+      if (k >= 1) { if (z.leaving) { Cd(); if (z.d.mesh) z.d.target = 0; } } else Zo = z;
+    };
+    // 双击地面：绕着路走过去（以前是一下子跳过去）
+    let GO = null;
+    const FM0 = FM;
+    FM = function (n, e) {
+      if (!qt || e || Zo) return FM0(n, e);
+      const g = Bg(n.x, n.z), P0 = Le.position; if (!g) return FM0(n, e);
+      const pts = wd(P0.x, P0.z, [g]), end = pts[pts.length - 1];
+      if (!end || Math.hypot(end[0] - g[0], end[1] - g[1]) > 0.6) return FM0(n, e); // 走不到的地方才直接过去
+      const line = [[P0.x, P0.z], ...pts], cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
+      GO = { line, cum, L: cum[cum.length - 1], t: 0, dur: Math.max(0.6, Math.min(6, cum[cum.length - 1] / 3.2)) };
+      return true;
+    };
+    ticks.push((dt) => {
+      if (!GO) return;
+      if (!qt || Zo || Object.values(En).some(Boolean)) { GO = null; return; } // 自己按了走路键就听自己的
+      const z = GO, n = z.line.length; z.t += dt;
+      const k = Math.min(1, z.t / z.dur), s = z.L * (k * k * (3 - 2 * k)); let i = 1; while (i < n - 1 && z.cum[i] < s) i++;
+      const a = z.line[i - 1], b = z.line[i], u = Math.min(1, (s - z.cum[i - 1]) / Math.max(1e-6, z.cum[i] - z.cum[i - 1]));
+      Le.position.set(a[0] + (b[0] - a[0]) * u, 1.6, a[1] + (b[1] - a[1]) * u);
+      if (Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.3) vi = Sc(vi, Math.atan2(-(b[0] - a[0]), -(b[1] - a[1])), Math.min(1, dt * 4));
+      if (k >= 1) GO = null;
+    });
+
+    // 家里人进出正屋：走到跟前门就开，过去了再关上
+    ticks.push(() => {
+      for (const d of tr) {
+        if (d.room !== "main" || (wi === "main" && iu === d) || (Zo && Zo.d === d)) continue;
+        let near = false;
+        for (const id of ["man", "woman", "boy", "girl"]) { const o = q[id]; if (o && o.visible && Math.abs(o.position.x - d.c.x) < 0.5 && o.position.z > 5.9 && o.position.z < 7.7) near = true; }
+        if (near && d.target < 1) { d.target = 1; d.auto = 1; } else if (!near && d.auto) { d.auto = 0; d.target = 0; }
+      }
+    });
+    onSeason.push(() => { wt.dirty = true; });
+    { const Ms0 = Ms; Ms = function (...a) { const r = Ms0(...a); wt.dirty = true; return r; }; } // 下雪堆了雪人，也要绕着走
+    wt.dirty = true;
+
     /* ---------- 换季、每帧 ---------- */
     const hi2 = hi;
     hi = function (n) { hi2(n); onSeason.forEach((f) => { try { f(n); } catch (e) { console.warn(e); } }); };
     ticks.push(() => { if (X.dio && !X.walk && X.hour > 7.6 && X.hour < 16.8) Ae.background = vh; }); // 沙盘白天用素色背景，像摆在桌上
-    window.__dbg = { Dr, Rr, IM };
+    window.__dbg = { Dr, Rr, IM, free: Wr, hard: (x, z) => isWall(x, z), Sh: (x, z) => Sh(x, z), WALL, grid: wt, wd, yn, tr, door: (i) => Hb(tr[i]), get zo() { return Zo || GO; }, go: (x, z) => FM(new w(x, 0, z), false), get room() { return wi; } };
     let err = 0; const prev = __extraTick;
     __extraTick = (dt) => { prev && prev(dt); for (const f of ticks) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };
     bn.value = 9.6; bi(9.6); Ms("晴"); hi("autumn"); Ti && !qt && Fd();
