@@ -1,5 +1,5 @@
-const C='xiaoyuan-edc92e5f';
-const FILES=["./", "index.html", "app.js?v=edc92e5f", "tex/brick.jpg", "tex/door1.jpg", "tex/door2.jpg", "tex/ground.jpg", "tex/lat_cow.jpg", "tex/lat_kit.jpg", "tex/plinth.jpg", "tex/win.jpg", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
+const C='xiaoyuan-e8670f1a';
+const FILES=["./", "index.html", "app.js?v=e8670f1a", "tex/brick.jpg", "tex/door1.jpg", "tex/door2.jpg", "tex/ground.jpg", "tex/lat_cow.jpg", "tex/lat_kit.jpg", "tex/plinth.jpg", "tex/win.jpg", "icon-192.png", "icon-512.png", "manifest.webmanifest"];
 self.addEventListener('install',e=>{self.skipWaiting(); e.waitUntil(caches.open(C).then(c=>c.addAll(FILES)));});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==C).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));});
 // 先上网拿最新的，拿不到（没网、网慢）就用手机里存着的那份

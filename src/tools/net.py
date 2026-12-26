@@ -42,7 +42,7 @@ def capsule(ps,wf,quad=10):
 def build(mp,core,mainpts,R=None):
     px=R or {k:[tuple(p) for p in v] for k,v in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'roads_px1.json'))).items()}
     WW={r[0]:r[2] for r in RD.NET}
-    C={k:smooth([mp(*p) for p in RD.resample(v,3.0)],4.6 if WW.get(k,3)>=4.2 else 3.6) for k,v in px.items()}
+    C={k:smooth([mp(*p) for p in RD.resample(v,2.0)],*([3.4] if WW.get(k,3)>=3.4 else [2.6])) for k,v in px.items()}
     C['MAIN']=mainpts; W={'MAIN':MAIN_W}; free={}
     N={r[0]:r for r in RD.NET}
     order=[r[0] for r in RD.NET]
@@ -95,8 +95,8 @@ def fuse(parts,J,C=None):
     """合成一整张路面。路口两边各自倒圆角：能开大就开大，斜着接的那个尖角只圆到合适为止，不铺出一大片水泥地"""
     U=unary_union(parts); add=[]
     for x,z,t,nm in J:
-        big,lim=(11,17) if t=='MAIN' else (9,14) if t in('NE2','WST','SEL','NW1','SEL2') else (7,11)
-        if nm=='DRV': big,lim=(5,8) if t=='MAIN' else (4,6.5)
+        big,lim=(7,10) if t=='MAIN' else (6,8.5) if t in('NE2','NW1','PR') else (4,6.5)
+        if nm=='DRV': big,lim=(3,5) if t=='MAIN' else (2.6,4.5)
         P=Point(x,z); loc=U.intersection(P.buffer(70)); got=[]
         r=big
         while r>=1.6:
@@ -107,5 +107,5 @@ def fuse(parts,J,C=None):
                 if max(math.dist(q,(x,z)) for q in g.exterior.coords)<=lim+3: got.append(g)
             r*=.82
         add+=[g.buffer(.02) for g in got]
-    out=unary_union([U]+add); out=out.buffer(2.2,quad_segs=10).buffer(-2.2,quad_segs=10)
+    out=unary_union([U]+add); out=out.buffer(1.5,quad_segs=10).buffer(-1.5,quad_segs=10)
     return out.buffer(-.7,quad_segs=8).buffer(.7,quad_segs=8)       # 去掉毛刺

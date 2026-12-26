@@ -1,4 +1,4 @@
-  /* ===================== 整个村子（照卫星图，2026-12）=====================
+  /* ===================== 整个村子（照 2010 年 11 月的卫星图，2026-12）=====================
    * 数据在 vdata.js。这里负责：地面底色（一张画布，随季节重画）、路、房子、院墙、树、草垛、电线、沙盘底板
    */
   function buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, onSeason, rnd, hx }) {
@@ -40,18 +40,19 @@
      * 两张：村子中心一张细的，整块底板一张粗的（转成和底板一个方向，不浪费） */
     const P4 = VIL.P, len2 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
     const mkCv = (px) => { const c = document.createElement("canvas"); c.width = c.height = px; const t = new zs(c); t.colorSpace = Ht; t.anisotropy = 8; return { c, t, px }; };
-    const SZ = 456, OX = -232, OZ = -186, CIN = mkCv(LOW ? 1024 : 2048), COUT = mkCv(2048);
+    const CIN = mkCv(LOW ? 1024 : 2048), COUT = mkCv(2048);
     // 画布变换：世界坐标 (x,z) → 像素
-    { const k = CIN.px / SZ; CIN.m = [k, 0, 0, k, -OX * k, -OZ * k]; CIN.k = k;
-      const o = P4[0], w1 = len2(P4[0], P4[1]), h1 = len2(P4[0], P4[3]), ux = (P4[1][0] - o[0]) / w1, uz = (P4[1][1] - o[1]) / w1, vx = (P4[3][0] - o[0]) / h1, vz = (P4[3][1] - o[1]) / h1, a = COUT.px / w1, b = COUT.px / h1;
-      COUT.m = [ux * a, vx * b, uz * a, vz * b, -(ux * o[0] + uz * o[1]) * a, -(vx * o[0] + vz * o[1]) * b]; COUT.k = a; }
+    const fit = (CV, Q) => { const o = Q[0], w1 = len2(Q[0], Q[1]), h1 = len2(Q[0], Q[3]), ux = (Q[1][0] - o[0]) / w1, uz = (Q[1][1] - o[1]) / w1, vx = (Q[3][0] - o[0]) / h1, vz = (Q[3][1] - o[1]) / h1, a = CV.px / w1, b = CV.px / h1; CV.m = [ux * a, vx * b, uz * a, vz * b, -(ux * o[0] + uz * o[1]) * a, -(vx * o[0] + vz * o[1]) * b]; CV.k = a; };
+    fit(CIN, VIL.P0); fit(COUT, P4);
     const PAL = {
-      spring: { b: "#8f6f4e", g: "#7f9f4a", m: "#8a9a58", s: "#a08a62", y: "#c9c1ae", d: "#a8926c", row: 0.2, x: ["#84994f", "#c2b04a", "#78904a", "#8d7350", "#c9b850", "#8a9c58"] },
-      summer: { b: "#7d8a4a", g: "#6c8a42", m: "#728a4a", s: "#8d9452", y: "#cbc4b2", d: "#a08c68", row: 0.16, x: ["#6d8248", "#788a52", "#647a44", "#808c58", "#728650"] },
-      autumn: { b: "#96764f", g: "#8f8b52", m: "#8c8350", s: "#c9ab68", y: "#cdc4b0", d: "#ab9268", row: 0.22, x: ["#92744c", "#837a4a", "#9c8052", "#87694a", "#a08a56", "#77784a", "#8f7650"] },
-      winter: { b: "#8a6b4c", g: "#74884c", m: "#8a7f56", s: "#b59c68", y: "#c4bdac", d: "#9c8564", row: 0.2, x: ["#7a8652", "#84694e", "#82895a", "#8c745a", "#727f4e"] },
-      snow: { b: "#dfe0e0", g: "#dde2de", m: "#e6e8ea", s: "#e4e2dc", y: "#e2e4e6", d: "#d8d6d0", row: 0.1, x: ["#e6e8ea", "#dde1de", "#e2e2e0", "#d9dcda"] },
+      spring: { r: "#a9765a", b: "#8f6f4e", g: "#7f9f4a", m: "#8a9a58", s: "#a08a62", y: "#c9c1ae", d: "#a8926c", row: 0.2, x: ["#84994f", "#c2b04a", "#78904a", "#8d7350", "#c9b850", "#8a9c58"] },
+      summer: { r: "#a06f55", b: "#7d8a4a", g: "#6c8a42", m: "#728a4a", s: "#8d9452", y: "#cbc4b2", d: "#a08c68", row: 0.16, x: ["#6d8248", "#788a52", "#647a44", "#808c58", "#728650"] },
+      autumn: { r: "#b07a5c", b: "#96764f", g: "#8f8b52", m: "#8c8350", s: "#c9ab68", y: "#cdc4b0", d: "#ab9268", row: 0.22, x: ["#92744c", "#837a4a", "#9c8052", "#87694a", "#a08a56", "#77784a", "#8f7650"] },
+      winter: { r: "#9c6c54", b: "#8a6b4c", g: "#74884c", m: "#8a7f56", s: "#b59c68", y: "#c4bdac", d: "#9c8564", row: 0.2, x: ["#7a8652", "#84694e", "#82895a", "#8c745a", "#727f4e"] },
+      snow: { r: "#ddd2cc", b: "#dfe0e0", g: "#dde2de", m: "#e6e8ea", s: "#e4e2dc", y: "#e2e4e6", d: "#d8d6d0", row: 0.1, x: ["#e6e8ea", "#dde1de", "#e2e2e0", "#d9dcda"] },
     };
+    // 哪几条是水泥路（马路、东北街、西北庄子那条、砖厂边上那条），别的都是土路；接头的地方慢慢过渡
+    const concrete = (c, col) => { c.strokeStyle = col; c.lineCap = "butt"; for (const [m, a] of [[4.5, 0.3], [2.6, 0.5], [1.2, 1]]) { c.globalAlpha = a; for (const r5 of [[5.2, ...MAIN], ...VIL.CR.map((i) => VIL.R[i])]) { c.beginPath(); for (let i = 1; i < r5.length; i++) i > 1 ? c.lineTo(...r5[i]) : c.moveTo(...r5[i]); c.lineWidth = r5[0] + m; c.stroke(); } } c.lineCap = "round"; };
     function paint1(CV, s) {
       const c = CV.c.getContext("2d"), p = PAL[s] || PAL.autumn, r = rnd(99), inner = CV === CIN, step = inner ? 0.9 : 2.6;
       const near2 = (x, z, m) => !inner || VIL.inQuad(VIL.P0, x, z, -m);
@@ -63,16 +64,17 @@
       const HH = VIL.H.filter((h) => near2(h[0], h[1], 25)), box4 = (ps) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const a of ps) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); z0 = Math.min(z0, a[1]); z1 = Math.max(z1, a[1]); } return [x0, x1, z0, z1]; };
       const field = (k, ps, an) => {
         const [x0, x1, z0, z1] = box4(ps), D = Math.hypot(x1 - x0, z1 - z0) / 2 + 1; if (inner && !near2((x0 + x1) / 2, (z0 + z1) / 2, D)) return;
-        c.save(); path(ps); c.globalAlpha = k === "m" ? 0.7 : 0.95; c.fillStyle = k === "x" ? p.x[0] : k === "c" ? p.y : p[k]; c.fill(); c.clip();
+        c.save(); path(ps); c.globalAlpha = k === "m" ? 0.6 : k === "r" ? 0.85 : 0.95; c.fillStyle = k === "x" ? p.x[0] : k === "c" ? p.y : p[k]; c.fill(); c.clip();
         c.translate((x0 + x1) / 2, (z0 + z1) / 2); c.rotate(an);
         if (k === "x") { let v = -D; while (v < D) { const w3 = 5 + r() * r() * 26; c.globalAlpha = 0.95; c.fillStyle = p.x[(r() * p.x.length) | 0]; c.fillRect(-D, v, D * 2, w3); c.globalAlpha = 0.25; c.fillStyle = "#2c2114"; c.fillRect(-D, v, D * 2, 0.6); v += w3; } }
-        if (k !== "m" && k !== "c") for (let v = -D; v < D; v += step) { c.globalAlpha = p.row * (0.5 + r() * 0.8); c.fillStyle = "#2c2114"; c.fillRect(-D, v, D * 2, step * 0.36); c.globalAlpha *= 0.6; c.fillStyle = "#fff4d8"; c.fillRect(-D, v + step * 0.5, D * 2, step * 0.28); }
+        if (k !== "m" && k !== "c" && k !== "r") for (let v = -D; v < D; v += step) { c.globalAlpha = p.row * (0.5 + r() * 0.8); c.fillStyle = "#2c2114"; c.fillRect(-D, v, D * 2, step * 0.36); c.globalAlpha *= 0.6; c.fillStyle = "#fff4d8"; c.fillRect(-D, v + step * 0.5, D * 2, step * 0.28); }
         for (let i = 0, n = Math.min(420, D * D * (inner ? 0.1 : 0.03)); i < n; i++) { c.globalAlpha = (0.05 + r() * 0.08) * (inner ? 1 : 0.45); c.fillStyle = r() < 0.5 ? "#2c2a14" : "#fff2c8"; c.beginPath(); c.arc((r() - 0.5) * 2 * D, (r() - 0.5) * 2 * D, (0.5 + r() * 2.4) * (inner ? 1 : 2.4), 0, TAU); c.fill(); }
         c.restore(); path(ps); c.globalAlpha = 0.4; c.strokeStyle = p.m; c.lineWidth = inner ? 0.7 : 1.4; c.stroke();
       };
       c.fillStyle = p.m; c.globalAlpha = 0.5; path(inner ? VIL.P0 : P4); c.fill();
       { for (let i = 0; i < 260; i++) { const a = P4[0], u = r(), v = r(); c.globalAlpha = 0.04 + r() * 0.07; c.fillStyle = [p.b, p.g, p.d, "#3c3a20"][(r() * 4) | 0]; c.beginPath(); c.ellipse(a[0] + (P4[1][0] - a[0]) * u + (P4[3][0] - a[0]) * v, a[1] + (P4[1][1] - a[1]) * u + (P4[3][1] - a[1]) * v, 10 + r() * 46, 8 + r() * 26, r() * 3, 0, TAU); c.fill(); } }
       for (const f of VIL.X) field(f[0], f.slice(2), f[1]);
+      field("r", VIL.BK, 0); { c.strokeStyle = p.r; path(VIL.BK); for (const [m, a] of [[7, 0.18], [4, 0.25], [2, 0.3]]) { c.globalAlpha = a; c.lineWidth = m; c.stroke(); } }
       // 房前屋后踩出来的土
       c.fillStyle = c.strokeStyle = p.d;
       for (const [m, a] of [[9, 0.10], [6.5, 0.14], [4.2, 0.2], [2.2, 0.3]]) { c.globalAlpha = a; for (const h of HH) { path(cornersOf(h[0], h[1], h[2], h[3], h[4], m * 0.5)); c.lineWidth = m; c.fill(); c.stroke(); } }
@@ -86,11 +88,12 @@
       if (inner) { const b = [[-5, -5], [37, -5], [36.5, 0.4], [-3.5, 0.4]]; c.fillStyle = c.strokeStyle = p.d; for (const [m, a] of [[3, 0.16], [2, 0.22], [1, 0.3], [0, 0.55]]) { path(b); c.globalAlpha = a; c.lineWidth = m * 2 + 0.01; c.stroke(); c.fill(); } for (let i = 0; i < 700; i++) { c.globalAlpha = 0.08 + r() * 0.2; c.strokeStyle = r() < 0.6 ? p.s : r() < 0.5 ? "#6d5a3c" : p.y; c.lineWidth = 0.05 + r() * 0.06; const x = -4 + r() * 40, z = -4.8 + r() * 5, a = r() * 6; c.beginPath(); c.moveTo(x, z); c.lineTo(x + Math.cos(a) * (0.2 + r() * 0.5), z + Math.sin(a) * (0.2 + r() * 0.5)); c.stroke(); } }
       // 路沿带起来的浮土，再把路面本身也画上（从很高的地方看，路也不断）
       edge(p.d, [[0.9, 0.3], [0.45, 0.45]]);
-      c.fillStyle = s === "snow" ? "#b4b6b7" : "#99948b"; c.globalAlpha = 1; for (const g of ROADS) { rpath(g); c.fill("evenodd"); }
+      c.fillStyle = s === "snow" ? "#c6c2b8" : "#c4ad86"; c.globalAlpha = 1; for (const g of ROADS) { rpath(g); c.fill("evenodd"); }
+      c.save(); c.beginPath(); for (const g of ROADS) for (const ps of g) { ps.forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.closePath(); } c.clip("evenodd"); concrete(c, s === "snow" ? "#b4b6b7" : "#99948b"); c.restore();
       // 田埂、塘埂上人走出来的土路
-      c.strokeStyle = s === "snow" ? "#cfcdc8" : "#b39a70"; for (const [m, a] of [[1.4, 0.3], [0, 0.75]]) { c.globalAlpha = a; for (const k of VIL.K) { c.beginPath(); k.slice(1).forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.lineWidth = k[0] + m; c.stroke(); } }
+      c.strokeStyle = s === "snow" ? "#cfcdc8" : "#bda67c"; for (const [m, a] of [[1.4, 0.3], [0, 0.75]]) { c.globalAlpha = a; for (const k of VIL.K) { c.beginPath(); k.slice(1).forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.lineWidth = k[0] + m; c.stroke(); } }
       // 塘埂：水塘外面一圈踩实的土；树林底下颜色深
-      for (const w3 of VIL.W) { path(w3.slice(1)); c.globalAlpha = 0.85; c.strokeStyle = w3[0] === "d" ? p.y : p.d; c.lineWidth = w3[0] === "d" ? 9 : 7; c.stroke(); }
+      for (const w3 of VIL.W) { path(w3.slice(1)); c.globalAlpha = 0.85; c.strokeStyle = p.d; c.lineWidth = 6; c.stroke(); }
       c.fillStyle = s === "snow" ? "#cfd3d2" : "#4a4a2c"; for (const g of VIL.G) { path(g); c.globalAlpha = 0.6; c.fill(); }
       // 墙根、树下的暗影
       c.fillStyle = c.strokeStyle = s === "snow" ? "#5a6270" : "#1e1a12";
@@ -120,15 +123,30 @@
         { vec2 p = vgP.xz; float fd = 1.0 - smoothstep(10.0, 40.0, length(vViewPosition)); diffuseColor.rgb *= 0.9 + 0.2 * vn2(p * 1.7); diffuseColor.rgb *= 1.0 + fd * (0.22 * vn2(p * 9.0) + 0.16 * vn2(p * 31.0) - 0.19); diffuseColor.a *= smoothstep(0.02, 0.3, diffuseColor.a * (0.8 + 0.4 * vn2(p * 2.3))); }`);
     };
     return gmat; };
-    const gm = new B(quad(VIL.P0, ([x, z]) => [(x - OX) / SZ, 1 - (z - OZ) / SZ]), mkG(CIN.t)); gm.position.y = 0.0225; gm.receiveShadow = true; gm.renderOrder = -1; G.add(gm);
+    const gm = new B(quad(VIL.P0, (_, i) => [[0, 1], [1, 1], [1, 0], [0, 0]][i]), mkG(CIN.t)); gm.position.y = 0.0225; gm.receiveShadow = true; gm.renderOrder = -1; G.add(gm);
     const gm2 = new B(quad(P4, (_, i) => [[0, 1], [1, 1], [1, 0], [0, 0]][i]), mkG(COUT.t)); gm2.position.y = 0.01; gm2.renderOrder = -2; G.add(gm2);
 
     /* ---------- 路 ---------- */
-    const roadMat = P(Si.road, { side: 2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -6 });
-    roadMat.onBeforeCompile = (sh) => { // 水泥路面：深浅、车辙
-      sh.vertexShader = "varying vec3 rP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nrP = (modelMatrix * vec4(position,1.0)).xyz;");
-      sh.fragmentShader = "varying vec3 rP; float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", "#include <color_fragment>\n diffuseColor.rgb *= (0.86 + 0.24 * rn(rP.xz * 0.35)) * (0.94 + 0.12 * rn(rP.xz * 5.0)); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.35, 0.26), 0.28 * smoothstep(0.5, 0.85, rn(rP.xz * 0.9 + 7.0)));");
+    const CMASK = mkCv(1024); // 白 = 水泥路，黑 = 土路
+    { fit(CMASK, P4); const c = CMASK.c.getContext("2d"); c.fillStyle = "#000"; c.fillRect(0, 0, CMASK.px, CMASK.px); c.setTransform(...CMASK.m); c.lineJoin = "round"; concrete(c, "#fff"); CMASK.t.colorSpace = ""; CMASK.t.needsUpdate = true; }
+    const RSN = { value: 0 }, roadMats = [];
+    const mkRoad = (force) => { // force：-1 看分布图，0 水泥，1 土路
+      const m = P(Si.road, { side: 2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -6 }), M6 = CMASK.m.map((v) => v / CMASK.px);
+      const U = { uMk: { value: CMASK.t }, uMa: { value: new w(M6[0], M6[2], M6[4]) }, uMb: { value: new w(M6[1], M6[3], M6[5]) }, uMf: { value: force }, uSn: RSN };
+      m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, U);
+        sh.vertexShader = "varying vec3 rP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nrP = (modelMatrix * vec4(position,1.0)).xyz;");
+        sh.fragmentShader = "varying vec3 rP; uniform sampler2D uMk; uniform vec3 uMa, uMb; uniform float uMf, uSn; float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+          { vec3 h1 = vec3(rP.xz, 1.0); float dirt = uMf >= 0.0 ? uMf : 1.0 - texture2D(uMk, vec2(dot(uMa, h1), 1.0 - dot(uMb, h1))).r;
+            dirt = smoothstep(0.25, 0.75, dirt + (rn(rP.xz * 1.6) - 0.5) * 0.5);
+            float n1 = rn(rP.xz * 0.35), n2 = rn(rP.xz * 5.0), n3 = rn(rP.xz * 0.9 + 7.0);
+            vec3 cc = diffuseColor.rgb * (0.86 + 0.24 * n1) * (0.94 + 0.12 * n2); cc = mix(cc, vec3(0.42, 0.35, 0.26), 0.28 * smoothstep(0.5, 0.85, n3));
+            vec3 dd = diffuseColor.rgb * mix(vec3(1.3, 1.1, 0.8), vec3(1.02, 0.98, 0.92), uSn) * (0.8 + 0.3 * n1) * (0.88 + 0.2 * n2) * (0.92 + 0.14 * rn(rP.xz * 14.0)); dd *= 1.0 - 0.16 * smoothstep(0.55, 0.9, n3);
+            diffuseColor.rgb = mix(cc, dd, dirt); }`);
+      };
+      roadMats.push(m); return m;
     };
+    const roadMat = mkRoad(-1);
     const smooth = (ps) => { if (ps.length < 3) return ps; const o = [ps[0]]; for (let i = 0; i < ps.length - 1; i++) { const a = ps[Math.max(0, i - 1)], b = ps[i], c = ps[i + 1], d = ps[Math.min(ps.length - 1, i + 2)], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 3)); for (let k = 1; k <= n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } return o; };
     const ribbon = (ps, wd2, y) => { const pos = [], idx = [], nor = []; ps.forEach((p, i) => { const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, k = (wd2 / 2) * (1 + 0.05 * Math.sin(i * 1.7)); pos.push(p[0] + nx * k, y, p[1] + nz * k, p[0] - nx * k, y, p[1] - nz * k); nor.push(0, 1, 0, 0, 1, 0); if (i) { const o = i * 2; idx.push(o - 2, o, o - 1, o - 1, o, o + 1); } }); const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(pos.map((_, i) => 0).slice(0, (pos.length / 3) * 2), 2)); g.setIndex(idx); return g; };
     // 一整张平的路面（带洞），只留朝上的面
@@ -141,7 +159,8 @@
     {
       const m = new B($l(VIL.RP.map((g) => flat(g, 0.04))), roadMat); m.receiveShadow = true; m.name = "roads"; G.add(m);
       // 底板外面：每条路接着往远处走
-      const f = new B($l([...VIL.RO.map((g) => flat(g, 0.04)), ...VIL.RE.map((r5) => ribbon(smooth(r5.slice(1)), r5[0], 0.04).toNonIndexed())]), roadMat); f.name = "roadsFar"; E.FAR.add(f);
+      const far = (gs, mat) => { if (!gs.length) return; const f = new B($l(gs), mat); f.name = "roadsFar"; E.FAR.add(f); }, rb = (r5) => ribbon(smooth(r5.slice(1)), r5[0], 0.04).toNonIndexed();
+      far(VIL.RO.map((g) => flat(g, 0.04)), roadMat); far(VIL.RE.filter((_, i) => VIL.RC.includes(i)).map(rb), mkRoad(0)); far(VIL.RE.filter((_, i) => !VIL.RC.includes(i)).map(rb), mkRoad(1));
       // 大门口到马路的土路，跟院子前面那块地是一样的土
       const d = new B(new xe(16.2, 0.0195, 5.704).translate(4.5, 0.00975, -2.848), Fi(15920354)); d.receiveShadow = true; d.castShadow = false; G.add(d); Nr(d);
     }
@@ -168,7 +187,14 @@
     for (const k of ["w", "d", "a"]) {
       const gs = VIL.W.filter((w3) => w3[0] === k).map((w3) => new Uo(new Lo(w3.slice(1).map(([x, z]) => new oe(x, -z))), { depth: 0.02, bevelEnabled: false }).rotateX(-Math.PI / 2).toNonIndexed());
       if (!gs.length) continue;
-      const col = { w: 0x3d5148, d: 0x26343a, a: 0x6a9a48 }[k], m = P(col, { roughness: k === "a" ? 0.95 : 0.25, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5 }); m.userData.c0 = col; m.userData.k = k;
+      const col = { w: 0x3d5148, d: 0x26343a, a: 0x8fa964 }[k], m = P(col, { roughness: k === "a" ? 0.95 : 0.25, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5 }); m.userData.c0 = col; m.userData.k = k;
+      if (k === "a") m.onBeforeCompile = (sh) => {
+        sh.vertexShader = "varying vec3 wP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nwP = (modelMatrix * vec4(position,1.0)).xyz;");
+        sh.fragmentShader = `varying vec3 wP; float wh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float wn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(wh(i),wh(i+vec2(1,0)),f.x),mix(wh(i+vec2(0,1)),wh(i+vec2(1,1)),f.x),f.y);}\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+          { vec2 p = wP.xz; p += 3.0 * vec2(wn2(p * 0.12), wn2(p * 0.12 + 9.0)); float n = wn2(p * 0.055) * 0.55 + wn2(p * 0.16 + 4.0) * 0.28 + wn2(p * 0.6 + 8.0) * 0.17;
+            float duck = smoothstep(0.38, 0.52, n + 0.1 * (wn2(p * 2.4) - 0.5)); vec3 wat = diffuseColor.rgb * vec3(0.42, 0.55, 0.62);
+            diffuseColor.rgb = mix(wat, diffuseColor.rgb * (0.86 + 0.3 * wn2(p * 0.35 + 2.0)) * (0.9 + 0.2 * wn2(p * 7.0)), duck); }`);
+      };
       if (k !== "a") m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, WU);
         sh.vertexShader = "varying vec3 wP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nwP = (modelMatrix * vec4(position,1.0)).xyz;");
@@ -180,9 +206,9 @@
       const mesh = new B($l(gs), m); mesh.position.y = k === "a" ? 0.05 : 0.035; mesh.receiveShadow = true; G.add(mesh); waters.push(m);
     }
     { // 塘埂
-      const mk = (k, col) => { const gs = VIL.W.filter((w3) => (w3[0] === "d") === k).map((w3) => { const ps = w3.slice(1); ps.push(ps[0]); return ribbon(ps, k ? 2.4 : 1.6, 0.075); }); const m = P(col, { side: 2, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -8 }); G.add(new B($l(gs), m)); return m; };
-      const b1 = mk(true, 0xb9b4a6), b2 = mk(false, 0x9a855f); for (const w3 of VIL.W) { const ps = w3.slice(1); ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length]; SEGS.push([a[0], a[1], b[0], b[1]]); }); }
-      onSeason.push((s) => { const sn2 = s === "snow"; b1.color.setHex(sn2 ? 0xe6e8ea : 0xb9b4a6); b2.color.setHex(sn2 ? 0xe2e3e2 : s === "summer" ? 0x7f8a52 : 0x9a855f); waters.forEach((m) => { m.color.setHex(m.userData.c0); if (sn2) m.color.lerp(new Be(0xc2ced4), m.userData.k === "d" ? 0.35 : 0.6); else if (m.userData.k === "a" && s === "winter") m.color.setHex(0x55694a); }); });
+      const mk = (k, col) => { const gs = VIL.W.filter((w3) => (w3[0] === "d") === k).map((w3) => { const ps = w3.slice(1); ps.push(ps[0]); return ribbon(ps, 1.5, 0.075); }); const m = P(col, { side: 2, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -8 }); G.add(new B($l(gs), m)); return m; };
+      const b1 = mk(true, 0x9a855f), b2 = mk(false, 0x9a855f); for (const w3 of VIL.W) { const ps = w3.slice(1); ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length]; SEGS.push([a[0], a[1], b[0], b[1]]); }); }
+      onSeason.push((s) => { const sn2 = s === "snow"; for (const b of [b1, b2]) b.color.setHex(sn2 ? 0xe2e3e2 : s === "summer" ? 0x7f8a52 : 0x9a855f); waters.forEach((m) => { m.color.setHex(m.userData.c0); if (sn2) m.color.lerp(new Be(0xc2ced4), m.userData.k === "d" ? 0.35 : 0.6); else if (m.userData.k === "a" && s === "winter") m.color.setHex(0x74805a); }); });
       ticks.push(() => { WU.uSky.value.copy(Ae.background && Ae.background.isColor ? Ae.background : X.dio ? new Be(0xe6e4de) : Nh).multiplyScalar(1 - X.night * 0.9); });
     }
 
@@ -280,7 +306,8 @@
       lim(0, 0, 0, 0, 0.55, 0, 0.032, 0.02, 5);
       for (let i = 0; i < (LOW ? 6 : 10); i++) { const a = br() * TAU, y0 = 0.3 + br() * 0.26, L = 0.24 + br() * 0.16, x1 = Math.cos(a) * L * 0.5, z1 = Math.sin(a) * L * 0.5, y1 = y0 + L * 0.95; lim(0, y0, 0, x1, y1, z1, 0.014, 0.006, 3); for (let k = 0; k < 2; k++) { const b = a + (br() - 0.5) * 2; lim(x1 * 0.6, y0 + (y1 - y0) * 0.6, z1 * 0.6, x1 * 0.6 + Math.cos(b) * 0.1, y1 + br() * 0.06, z1 * 0.6 + Math.sin(b) * 0.1, 0.007, 0.003, 3); } }
       const tg = $l(parts), list = [];
-      for (const [x, z, rad] of VIL.T) {
+      for (const [k0, [x, z, rad]] of VIL.T.entries()) {
+        if (LOW && k0 % 2 && Math.hypot(x, z - 30) > 75) continue;
         const n = rad > 4.4 && !LOW ? 2 : 1; // 大树丛拆成两棵
         for (let k = 0; k < n; k++) { const a = R0() * TAU, d = n > 1 ? rad * 0.42 : 0, R = n > 1 ? rad * 0.72 : rad; const tx = x + Math.cos(a + k * Math.PI) * d, tz = z + Math.sin(a + k * Math.PI) * d; if (inHouse(tx, tz) || roadDist(tx, tz) < 0.5 || inCore(tx, tz, 5) || !VIL.inside(tx, tz, 2)) continue; list.push([tx, tz, R, R0() < 0.3 ? 1 : 0, R0()]); }
       }
@@ -310,7 +337,7 @@
         list.forEach(([, , , ev, v], i) => { cm.setMatrixAt(i, (s === "winter" || s === "snow") && !ev ? zero : base[i]); ev ? col.setHex(s === "snow" ? 0xc9d3d0 : 0x5c7a50) : col.setHex(C[0]).lerp(c2.setHex(C[1]), v); cm.setColorAt(i, col.multiplyScalar(0.82 + v * 0.26)); });
         cm.instanceMatrix.needsUpdate = true; if (cm.instanceColor) cm.instanceColor.needsUpdate = true;
         gone.clear();
-        roadMat.color.setHex(Si.road); if (s === "snow") roadMat.color.lerp(c2.setHex(0xe6e9ec), 0.36);
+        RSN.value = s === "snow" ? 0.85 : 0; for (const m of roadMats) { m.color.setHex(Si.road); if (s === "snow") m.color.lerp(c2.setHex(0xe6e9ec), 0.36); }
         paint(s);
       });
     }
@@ -318,7 +345,7 @@
     /* ---------- 成片的树林（杨树、杉树） ---------- */
     {
       const sp = LOW ? 8.4 : 5.8, pts = [], r3 = rnd(6161);
-      for (const g of VIL.G) { const xs2 = g.map((p) => p[0]), zs2 = g.map((p) => p[1]); for (let x = Math.min(...xs2); x < Math.max(...xs2); x += sp) for (let z = Math.min(...zs2); z < Math.max(...zs2); z += sp) { const a = x + (r3() - 0.5) * 2.2, b = z + (r3() - 0.5) * 2.2; if (inPoly(a, b, g) && !inHouse(a, b) && !inCore(a, b, 3) && roadDist(a, b) > 1.2) pts.push([a, b, r3(), r3()]); } }
+      for (const g of VIL.G) { const xs2 = g.map((p) => p[0]), zs2 = g.map((p) => p[1]); for (let x = Math.min(...xs2); x < Math.max(...xs2); x += sp) for (let z = Math.min(...zs2); z < Math.max(...zs2); z += sp) { const a = x + (r3() - 0.5) * 2.2, b = z + (r3() - 0.5) * 2.2; if (inPoly(a, b, g) && VIL.inside(a, b, 3) && !inHouse(a, b) && !inCore(a, b, 3) && roadDist(a, b) > 1.2) pts.push([a, b, r3(), r3()]); } }
       const leaf = [], r4 = rnd(31); for (let i = 0; i < (LOW ? 6 : 9); i++) { const g = new jt(1.5, 1.5); g.applyQuaternion(new mn().setFromEuler(new ti(r4() * 6.28, r4() * 6.28, r4() * 6.28))); const d = new w(r4() - 0.5, r4() - 0.5, r4() - 0.5).normalize().multiplyScalar(0.35 + r4() * 0.4); g.translate(d.x, d.y, d.z); const n = g.attributes.normal, p = g.attributes.position; for (let k = 0; k < 4; k++) { const v = new w(p.getX(k), p.getY(k) + 0.6, p.getZ(k)).normalize(); n.setXYZ(k, v.x, v.y, v.z); } leaf.push(g); }
       const mat = new Gt({ color: 0xffffff, map: fineLeaf, alphaTest: 0.34, side: 2, roughness: 0.95 }), n = pts.length, o = new tn(), c = new Be(), c2 = new Be();
       flatLeaf(mat);
@@ -326,6 +353,23 @@
       pts.forEach(([x, z, a, b], i) => { const h = 9 + a * 4.5, R = sp * (0.36 + b * 0.1) + (LOW ? 0 : 0.5); o.position.set(x, 0, z); o.rotation.set(0, a * 9, 0); o.scale.set(h, h * 0.9, h); o.updateMatrix(); tk.setMatrixAt(i, o.matrix); o.position.set(x, h * 0.62, z); o.scale.set(R, h * 0.36, R); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); SEGS.push([x - 0.14, z, x + 0.14, z]); });
       cr.frustumCulled = tk.frustumCulled = false; G.add(cr, tk);
       onSeason.push((s) => { const C = { spring: [0x93b05e, 0x7c9a50], summer: [0x6f9150, 0x5a7b44], autumn: [0xa6954c, 0x7c8b4a], winter: [0x7d7264, 0x6b6256], snow: [0xc9cfd2, 0xb2b8ba] }[s]; pts.forEach(([, , a, b], i) => cr.setColorAt(i, c.setHex(C[0]).lerp(c2.setHex(C[1]), a).multiplyScalar(0.85 + b * 0.25))); cr.instanceColor.needsUpdate = true; });
+    }
+
+    /* ---------- 砖厂：码成一溜一溜晾着的砖坯，上面盖草帘子 ---------- */
+    {
+      const list = [], r8 = rnd(808);
+      for (const ps of VIL.B) {
+        let best = 0, an = 0; ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length], L = len2(a, b); if (L > best) { best = L; an = Math.atan2(b[1] - a[1], b[0] - a[0]); } });
+        const c = Math.cos(an), s = Math.sin(an), cx = ps.reduce((a, b) => a + b[0], 0) / ps.length, cz = ps.reduce((a, b) => a + b[1], 0) / ps.length;
+        for (let v = -23; v < 23; v += 1.95) for (let u = -25; u < 25; u += 2.8) { const L = 2.6, at = (t) => [cx + c * (u + t) - s * v, cz + s * (u + t) + c * v]; if ([-L / 2, 0, L / 2].every((t) => inPoly(...at(t), ps)) && roadDist(...at(0)) > 1.4 && r8() > 0.05) { const [x, z] = at((r8() - 0.5) * 0.12); list.push([x, z, an, 0.8 + r8() * 0.35, r8()]); SEGS.push([x - c * 1.3, z - s * 1.3, x + c * 1.3, z + s * 1.3]); } }
+      }
+      const tint = (g, c0) => { const n = g.attributes.position.count, a = new Float32Array(n * 3), c = new Be(c0); for (let i = 0; i < n; i++) a.set([c.r, c.g, c.b], i * 3); g.setAttribute("color", new Qe(a, 3)); return g.toNonIndexed(); };
+      const body = [tint(new xe(2.62, 1.1, 0.7).translate(0, 0.6, 0), 0xb0694c)], cover = [tint(new xe(2.76, 0.12, 0.98).translate(0, 1.22, 0), 0xffffff)];
+      if (!LOW) { for (const y of [0.42, 0.78]) body.push(tint(new xe(2.66, 0.06, 0.74).translate(0, y, 0), 0x8a4f3a)); for (const d of [1, -1]) cover.push(tint(new xe(2.76, 0.5, 0.05).rotateX(0.18 * d).translate(0, 0.98, 0.49 * d), 0xe6e6e6)); }
+      const mb = new mi($l(body), P(0xffffff, { vertexColors: true, roughness: 1 }), list.length), mc = new mi($l(cover), P(0x4a4038, { vertexColors: true, roughness: 1 }), list.length), o = new tn(), c3 = new Be();
+      list.forEach(([x, z, an, h, v], i) => { o.position.set(x, 0, z); o.rotation.set(0, -an, 0); o.scale.set(1, h, 1); o.updateMatrix(); mb.setMatrixAt(i, o.matrix); mc.setMatrixAt(i, o.matrix); mb.setColorAt(i, c3.setScalar(0.85 + v * 0.25)); mc.setColorAt(i, v < 0.12 ? c3.setRGB(2.6, 2.3, 1.7) : c3.setScalar(0.75 + v * 0.5)); });
+      mb.frustumCulled = mc.frustumCulled = false; G.add(mb, mc);
+      onSeason.push((s) => { mc.material.color.setHex(s === "snow" ? 0xe4e6e8 : 0x4a4038); });
     }
 
     /* ---------- 晒场上的草垛、电线杆 ---------- */
@@ -392,7 +436,7 @@
     const flyTo = (p1, t1, sec) => { const o0 = Le.position.clone().sub(Rt.target), o1 = p1.clone().sub(t1); hn = null; FLY = { t: 0, sec, t0: Rt.target.clone(), t1: t1.clone(), l0: o0.length(), l1: o1.length(), d0: o0.normalize(), d1: o1.normalize() }; };
     const NOR = new w(0.842, 0, -0.54); // 真正的北边（卫星图朝上的方向）
     const overview = () => {
-      const a = innerWidth / innerHeight, v = Math.tan((Le.fov * Math.PI) / 360), h = v * a, small = a < 1, R = Math.max((small ? 400 : 560) / h, 400 / v), el = 0.9, t = new w(-25, 0, 165);
+      const a = innerWidth / innerHeight, v = Math.tan((Le.fov * Math.PI) / 360), h = v * a, small = a < 1, R = Math.max((small ? 300 : 450) / h, 350 / v), el = 0.9, t = new w(-24, 0, 142);
       return [t.clone().addScaledVector(NOR, -Math.cos(el) * R).setY(Math.sin(el) * R), t];
     };
     ticks.push((dt) => {
