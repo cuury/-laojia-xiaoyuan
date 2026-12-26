@@ -75,15 +75,38 @@ for it in range(260):
 sh=sorted([(round(math.hypot(a[0]-s[0],a[1]-s[1]),1),s[2]) for a,s in zip(hs,src)],reverse=True)
 print('挪动',it,round(mv,2),[s for s in sh if s[0]>2.5])
 drop={s[1] for s in sh if s[0]>9}; hs=[a for a,s in zip(hs,src) if s[2] not in drop]; print('挪太远不要的',drop)
+src=[s for s in src if s[2] not in drop]
+# 小房子（厨房、偏房、猪圈、棚子）：跟着旁边的大房子挪，放不下的不要
+HERE=os.path.dirname(os.path.abspath(__file__)); AU=json.load(open(os.path.join(HERE,'auto10.json'))); HX=json.load(open(os.path.join(HERE,'hx10.json')))
+def follow(x,z,rad=20):
+    n=min(((math.hypot(s[0]-x,s[1]-z),a[0]-s[0],a[1]-s[1]) for a,s in zip(hs[:NB],src)),default=(99,0,0)); return (x+n[1],z+n[2]) if n[0]<rad else (x,z)
+NB=len(hs); CZ0=unary_union([Polygon(corners(*C)) for C in CORE]).buffer(.4); nd=0
+for (x,z,L,W0,a,rf,fl2) in HX+AU['H']:
+    x,z=follow(*T((x,z))); big_=L*W0>45
+    for t in range(60):
+        A=corners(x,z,L,W0,yaw(a)); mv=0
+        for b in hs:
+            if abs(x-b[0])+abs(z-b[1])>(L+W0+b[2]+b[3])*.75: continue
+            o,v=over(A,corners(*b[:5]))
+            if o>.03: x+=v[0]*(o*.55+.03); z+=v[1]*(o*.55+.03); mv+=o; A=corners(x,z,L,W0,yaw(a))
+        P0=Polygon(A)
+        for bad in(ROADM,WB,CZ0):
+            X=P0.intersection(bad)
+            if X.area>.02: k=X.centroid; d0,d1=x-k.x,z-k.y; l=math.hypot(d0,d1) or 1; x+=d0/l*.2; z+=d1/l*.2; mv+=.2
+        if mv<.02: break
+    P0=Polygon(corners(x,z,L,W0,yaw(a)))
+    if P0.intersection(ROADM).area>.05 or P0.intersection(CZ0).area>.05 or P0.intersection(WB).area>.05 or not PL.buffer(-3).contains(P0) or any(P0.intersection(Polygon(corners(*b[:5]))).area>.12 for b in hs if abs(x-b[0])+abs(z-b[1])<30): nd+=1; continue
+    hs.append([x,z,L,W0,yaw(a),rf,fl2])
+print('大房子',NB,'小房子',len(hs)-NB,'放不下',nd)
 HP=[Polygon(corners(*h[:5])) for h in hs]; HU=unary_union(HP); HU1=HU.buffer(-.4)
 # ---------- 院坝 ----------
 CLN={k:LineString(v) for k,v in CC.items() if k!='UNC'}; CZ=unary_union([Polygon(corners(*c)) for c in CORE]).buffer(.4)
 yards=[]; drv=[]; NEWJ=[]; log=[0,0,0]
-for y in g.Y:
+for y in list(g.Y)+AU['Y']:
     wl=y[5] if len(y)>5 else 0; x,z=T(y[:2]); L,W0,th=y[2],y[3],yaw(y[4]); side=0
     P=Polygon(corners(x,z,L,W0,th))
     # 跟着被挪动的房子走
-    near=[(math.hypot(s[0]-x,s[1]-z),a[0]-s[0],a[1]-s[1]) for a,s in zip(hs,[q for q in src if q[2] not in drop]) if math.hypot(s[0]-x,s[1]-z)<16]
+    near=[(math.hypot(s[0]-x,s[1]-z),a[0]-s[0],a[1]-s[1]) for a,s in zip(hs[:NB],src) if math.hypot(s[0]-x,s[1]-z)<16]
     if near: n0=min(near); x+=n0[1]; z+=n0[2]; P=Polygon(corners(x,z,L,W0,th))
     if P.intersection(CZ).area>.15*P.area: continue
     d=P.distance(ROADS); c,s_=math.cos(th),math.sin(th)
@@ -151,6 +174,14 @@ for h in hs:
         busy=busy.union(P.buffer(1)); D['F'].append(['g' if rg.random()<.62 else 'b']+R3(P.exterior.coords[:-1])); gd+=1
         if rg.random()<.55: break
 print('菜园子',gd)
+YU=prep(unary_union([Polygon(corners(*y[:5])) for y in yards]).buffer(.2)); FF=prep(unary_union([Polygon(f[1:]).buffer(0) for f in D['F']]).buffer(-.3)); HS=prep(HU.buffer(.25)); RS_=prep(ROADS.buffer(.8))
+D['S']=[]
+for (x,z,r) in AU['S']:
+    x,z=T((x,z)); q=Point(x,z).buffer(r*.72)
+    if incore(x,z,1.6+r) or RS_.intersects(q) or HS.intersects(q) or YU.intersects(q) or FF.intersects(q) or KB.intersects(q) or WB.intersects(q): continue
+    if any(abs(x-t[0])<r and abs(z-t[1])<r for t in D['T']): continue
+    D['S'].append([r1(x),r1(z),r1(r)])
+print('灌木',len(D['S']))
 def clip(f): # 田只留底板里面的部分，不然庄稼会长到底板外面去
     q=Polygon(f[1:]).buffer(0)
     if PL.buffer(-1.5).contains(q): return f
@@ -179,6 +210,7 @@ js='''  /* 村子的平面数据：照 2010 年 11 月的卫星图描的（src/t
    * R 路的中线 [宽,点…]  CR 哪几条是水泥路  RP 接好路口的整张路面 [[外圈,洞…]…]  RO 伸出底板的  MC 马路中线  GD 咱家大门口的土路  RE 图外面接出去的路 [宽,点…]
    *  F 近处的田 [类型,点…]  X 大田 [类型,垄向,点…]  Y 水泥院坝 [x,z,长,宽,转角,有没有围墙,门开哪边]
    * K 田埂上的土路 [宽,点…]  T 树 [x,z,半径]  G 成片的树林  W 水塘 [w水 d深水 a长满浮萍,点…]  P 底板四角  P0 村子中心那块
+   * S 灌木、竹丛 [x,z,半径]
    * BK 砖厂的红土场子  B 一块块码起来晾的砖坯 */
   var VIL = '''+json.dumps(D,separators=(',',':'))+''';
   VIL.inQuad = (p, x, z, m = 0) => { for (let i = 0; i < 4; i++) { const a = p[i], b = p[(i + 1) % 4], dx = b[0] - a[0], dz = b[1] - a[1]; if ((dx * (z - a[1]) - dz * (x - a[0])) / Math.hypot(dx, dz) < m) return false; } return true; };

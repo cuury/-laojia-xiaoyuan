@@ -13,14 +13,38 @@
       }
     }, 512); fineLeaf.wrapS = fineLeaf.wrapT = 1001;
     const TAU = Math.PI * 2, R0 = rnd(4242);
+    /* ---------- 地势：路口往西先有个小下坡（1.6 米），过了水塘往西南出村是一段长上坡（8 米） ----------
+     * 抬高是在显卡里按位置算的（见 app.src.js 里 project_vertex），走路、碰撞、点地都还按平地算，只在画的时候把镜头也抬上去 */
+    const HILL = (x, z) => { const t = Math.max(0, Math.min(1, (-235 - x) / 205)), u = Math.max(0, Math.min(1, (z - 45) / 105)); const d = Math.max(0, Math.min(1, (-66 - x) / 56)); return 8 * t * t * (3 - 2 * t) * (1 - u * u * (3 - 2 * u)) - 1.6 * d * d * (3 - 2 * d); };
+    { const r0 = wn.render, v0 = new w(); wn.render = function (sc2, cam, ...a) { if (sc2 !== Ae || cam !== Le) return r0.call(wn, sc2, cam, ...a); const p = X.walk ? Le.position : Rt.target, h = HILL(p.x, p.z); if (Math.abs(h) < 0.001) return r0.call(wn, sc2, cam, ...a); v0.copy(Le.position); Le.position.y += h; Le.updateMatrixWorld(); try { return r0.call(wn, sc2, cam, ...a); } finally { Le.position.copy(v0); Le.updateMatrixWorld(); } }; }
+    const PLX = [], PLZ = []; for (let x = -440; x <= -234; x += 10.25) PLX.push(x); for (let x = -122; x <= -65; x += 5.6) PLX.push(x); for (let z = 45; z <= 150; z += 10.5) PLZ.push(z);
+    // 多边形被一条直线 (第 ax 个数 = v) 切成两半
+    const cut2 = (poly, ax, v) => { const A = [], B2 = []; for (let i = 0; i < poly.length; i++) { const a = poly[i], b = poly[(i + 1) % poly.length], da = a[ax] - v, db = b[ax] - v; if (da <= 0) A.push(a); if (da >= 0) B2.push(a); if (da * db < 0) { const t = da / (da - db), m = a.map((q, k) => q + (b[k] - q) * t); A.push(m); B2.push(m); } } return [A, B2]; };
+    // 大块的三角形在坡上切细，好跟着地势弯
+    const splitHill = (g0) => {
+      const g = g0.index ? g0.toNonIndexed() : g0, N = Object.keys(g.attributes).sort((a, b) => (a === "position" ? -1 : b === "position" ? 1 : 0)), S = N.map((n) => g.attributes[n].itemSize), out = [], cnt = g.attributes.position.count;
+      const vert = (i) => { const v = []; N.forEach((n, k) => { const a = g.attributes[n].array; for (let j = 0; j < S[k]; j++) v.push(a[i * S[k] + j]); }); return v; };
+      for (let i = 0; i < cnt; i += 3) {
+        const t = [vert(i), vert(i + 1), vert(i + 2)], xs = t.map((p) => p[0]), zs = t.map((p) => p[2]), x0 = Math.min(...xs), x1 = Math.max(...xs), z0 = Math.min(...zs), z1 = Math.max(...zs);
+        if (x0 > -66 || (x1 - x0 < 5 && z1 - z0 < 5)) { out.push(...t); continue; }
+        let ps = [t];
+        for (const [ax, L, a, b] of [[0, PLX, x0, x1], [2, x0 < -235 ? PLZ : [], z0, z1]]) for (const v of L) if (v > a && v < b) { const n = []; for (const p of ps) for (const h of cut2(p, ax, v)) if (h.length > 2) n.push(h); ps = n; }
+        for (const p of ps) for (let k = 1; k < p.length - 1; k++) out.push(p[0], p[k], p[k + 1]);
+      }
+      const o = new gt(); let off = 0;
+      N.forEach((n, k) => { const a = new Float32Array(out.length * S[k]); out.forEach((v, i) => { for (let j = 0; j < S[k]; j++) a[i * S[k] + j] = v[off + j]; }); off += S[k]; o.setAttribute(n, new Ct(a, S[k])); });
+      return o;
+    };
     const SEGS = []; // 走进村子时挡人的墙 [x0,z0,x1,z1]
     const cornersOf = (x, z, L, W, y, m = 0) => { const c = Math.cos(y), s = Math.sin(y), a = L / 2 + m, b = W / 2 + m; return [[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => [x + c * i + s * j, z - s * i + c * j]); };
     const inPoly = (x, z, p) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
     const HC = VIL.H.map((h) => cornersOf(h[0], h[1], h[2], h[3], h[4], 0.4));
-    const inHouse = (x, z) => HC.some((c, i) => Math.abs(VIL.H[i][0] - x) + Math.abs(VIL.H[i][1] - z) < 40 && inPoly(x, z, c));
+    const HG = new Map(); HC.forEach((c, i) => { const xs = c.map((p) => p[0]), zs = c.map((p) => p[1]); for (let a = Math.floor(Math.min(...xs) / 12); a <= Math.floor(Math.max(...xs) / 12); a++) for (let b = Math.floor(Math.min(...zs) / 12); b <= Math.floor(Math.max(...zs) / 12); b++) { const k = a * 4096 + b; (HG.get(k) || HG.set(k, []).get(k)).push(i); } });
+    const inHouse = (x, z) => { const l = HG.get(Math.floor(x / 12) * 4096 + Math.floor(z / 12)); return !!l && l.some((i) => inPoly(x, z, HC[i])); };
     const CORE = [[-1.2, -5.7, 36, 29.2], [-36.2, 31, 5, 63]]; // 两家院子：地面、东西都是单独做的
     const CUT = [[0, -0.35, 6.75, 28, 0.25, 0.3, 0.2, 0.2], [6.3, 1.05, 33.15, 28, 0.2, 0.3, 0.2, 0.2], [-34.3, 31.9, 2.8, 60.9, 5.8, 2.8, 3.4, 2.3]]; // 村子的地面在这两家院子里挖空
     const inCore = (x, z, m = 0) => CORE.some((b) => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
+    VIL.W = VIL.W.map((w3) => { let p = w3.slice(1); for (const k of [0.22, 0.25, 0.25]) p = p.flatMap((a, i) => { const b = p[(i + 1) % p.length]; return [[a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k], [b[0] + (a[0] - b[0]) * k, b[1] + (a[1] - b[1]) * k]]; }); const o = []; for (const a of p) if (!o.length || Math.hypot(a[0] - o[o.length - 1][0], a[1] - o[o.length - 1][1]) > 0.8) o.push(a); return [w3[0], ...o]; }); // 水塘边磨圆
     VIL.T = VIL.T.filter((t) => !inCore(t[0], t[1], 5) && !inHouse(t[0], t[1]));
     // 路：中线（算距离用）+ 接好路口的整张路面（画、建模用）
     const MAIN = VIL.MC, ALLR = [[5.2, ...MAIN], ...VIL.R], ROADS = [...VIL.RP, ...VIL.RO];
@@ -114,17 +138,37 @@
       c.globalCompositeOperation = "source-over"; c.globalAlpha = 1; CV.t.needsUpdate = true;
     }
     const paint = (s) => { paint1(CIN, s); paint1(COUT, s); };
-    // 四边形地面（两个三角形）
-    const quad = (p, uvOf) => { const g = new gt(); g.setAttribute("position", new Qe(p.flatMap(([x, z]) => [x, 0, z]), 3)); g.setAttribute("normal", new Qe([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); g.setAttribute("uv", new Qe(p.flatMap((q3, i) => uvOf(q3, i)), 2)); g.setIndex([0, 2, 1, 0, 3, 2]); return g; };
+    // 一整张平的面（带洞），只留朝上的面
+    const flat = (g, y) => {
+      const sh = new Lo(g[0].map(([x, z]) => new oe(x, -z))); sh.holes = g.slice(1).map((r5) => new Lo(r5.map(([x, z]) => new oe(x, -z))));
+      const e = new Uo(sh, { depth: 0.01, bevelEnabled: false }).rotateX(-Math.PI / 2), t = e.index ? e.toNonIndexed() : e, a = t.attributes.position, n = t.attributes.normal, pos = [];
+      for (let i = 0; i < a.count; i += 3) if (n.getY(i) > 0.5) for (let k = 0; k < 3; k++) pos.push(a.getX(i + k), y, a.getZ(i + k));
+      const o = new gt(); o.setAttribute("position", new Qe(pos, 3)); o.setAttribute("normal", new Qe(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); o.setAttribute("uv", new Qe(new Float32Array((pos.length / 3) * 2), 2)); return o;
+    };
+    // 村子的地面：整块底板挖掉水塘；坡上切细
+    const PONDS = VIL.W.map((w3) => w3.slice(1)), GND = splitHill(flat([P4, ...PONDS], 0));
+    // 只要四边形 Q 里面的部分
+    const within = (g, Q) => { const a = g.attributes.position.array, pos = [], c = Q.reduce((s2, p) => [s2[0] + p[0] / 4, s2[1] + p[1] / 4], [0, 0]); const E4 = Q.map((p, i) => { const q2 = Q[(i + 1) % 4]; let nx = -(q2[1] - p[1]), nz = q2[0] - p[0]; const l = Math.hypot(nx, nz); nx /= l; nz /= l; let d = nx * p[0] + nz * p[1]; if (nx * c[0] + nz * c[1] < d) { nx = -nx; nz = -nz; d = -d; } return [nx, nz, d]; });
+      for (let i = 0; i < a.length; i += 9) { let p = [0, 3, 6].map((k) => [a[i + k], a[i + k + 2]]); for (const [nx, nz, d] of E4) { const o = []; for (let k = 0; k < p.length; k++) { const u = p[k], v = p[(k + 1) % p.length], du = nx * u[0] + nz * u[1] - d, dv = nx * v[0] + nz * v[1] - d; if (du >= 0) o.push(u); if (du * dv < 0) { const t = du / (du - dv); o.push([u[0] + (v[0] - u[0]) * t, u[1] + (v[1] - u[1]) * t]); } } p = o; if (p.length < 3) break; } for (let k = 1; k < p.length - 1; k++) for (const v of [p[0], p[k], p[k + 1]]) pos.push(v[0], 0, v[1]); }
+      const o = new gt(); o.setAttribute("position", new Qe(pos, 3)); o.setAttribute("normal", new Qe(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); return o; };
+    const uvOf = (g, CV) => { const a = g.attributes.position, uv = new Float32Array(a.count * 2), m = CV.m; for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i); uv[i * 2] = (m[0] * x + m[2] * z + m[4]) / CV.px; uv[i * 2 + 1] = 1 - (m[1] * x + m[3] * z + m[5]) / CV.px; } g.setAttribute("uv", new Ct(uv, 2)); return g; };
+    // 下雨：路面、院坝、泥地变深，低的地方积水映着天
+    const WETU = { uWet: E.ENVU.uWet, uSkyW: { value: new Be(0xdfe6ea) } };
+    const wetFrag = (fs, P9, fn, amt) => "uniform float uWet; uniform vec3 uSkyW; float wetP = 0.0;\n" + fs.replace("#include <roughnessmap_fragment>", `#include <roughnessmap_fragment>
+        if (uWet > 0.01) { diffuseColor.rgb *= 1.0 - 0.3 * uWet; float pn = ${fn}(${P9} * 0.23 + 11.0) * 0.6 + ${fn}(${P9} * 0.8 + 3.0) * 0.4; wetP = uWet * uWet * ${amt} * smoothstep(0.66, 0.72, pn) * (1.0 - 0.8 * smoothstep(40.0, 170.0, length(vViewPosition))); roughnessFactor = mix(roughnessFactor, 0.4, uWet * 0.6); }`)
+      .replace("#include <opaque_fragment>", `if (wetP > 0.0) { float fr = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.0); outgoingLight = mix(outgoingLight * (1.0 - 0.35 * wetP), uSkyW * vec3(0.56, 0.6, 0.66), wetP * (0.25 + 0.5 * fr)); }
+        #include <opaque_fragment>`);
     const mkG = (map) => { const gmat = P(0xffffff, { map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, roughness: 1 });
     gmat.onBeforeCompile = (sh) => {
+      Object.assign(sh.uniforms, WETU);
       sh.vertexShader = "varying vec3 vgP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvgP = (modelMatrix * vec4(position,1.0)).xyz;");
       sh.fragmentShader = `varying vec3 vgP; float vh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float vn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(vh(i),vh(i+vec2(1,0)),f.x),mix(vh(i+vec2(0,1)),vh(i+vec2(1,1)),f.x),f.y);}\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
         { vec2 p = vgP.xz; float fd = 1.0 - smoothstep(10.0, 40.0, length(vViewPosition)); diffuseColor.rgb *= 0.9 + 0.2 * vn2(p * 1.7); diffuseColor.rgb *= 1.0 + fd * (0.22 * vn2(p * 9.0) + 0.16 * vn2(p * 31.0) - 0.19); diffuseColor.a *= smoothstep(0.02, 0.3, diffuseColor.a * (0.8 + 0.4 * vn2(p * 2.3))); }`);
+      sh.fragmentShader = wetFrag(sh.fragmentShader, "vgP.xz", "vn2", "0.4");
     };
     return gmat; };
-    const gm = new B(quad(VIL.P0, (_, i) => [[0, 1], [1, 1], [1, 0], [0, 0]][i]), mkG(CIN.t)); gm.position.y = 0.0225; gm.receiveShadow = true; gm.renderOrder = -1; G.add(gm);
-    const gm2 = new B(quad(P4, (_, i) => [[0, 1], [1, 1], [1, 0], [0, 0]][i]), mkG(COUT.t)); gm2.position.y = 0.01; gm2.renderOrder = -2; G.add(gm2);
+    const gm = new B(uvOf(within(GND, VIL.P0), CIN), mkG(CIN.t)); gm.position.y = 0.0225; gm.receiveShadow = true; gm.renderOrder = -1; G.add(gm);
+    const gm2 = new B(uvOf(GND.clone(), COUT), mkG(COUT.t)); gm2.position.y = 0.01; gm2.renderOrder = -2; G.add(gm2);
 
     /* ---------- 路 ---------- */
     const CMASK = mkCv(1024); // 白 = 水泥路，黑 = 土路
@@ -134,7 +178,7 @@
       const m = P(Si.road, { side: 2, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -6 }), M6 = CMASK.m.map((v) => v / CMASK.px);
       const U = { uMk: { value: CMASK.t }, uMa: { value: new w(M6[0], M6[2], M6[4]) }, uMb: { value: new w(M6[1], M6[3], M6[5]) }, uMf: { value: force }, uSn: RSN };
       m.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, U);
+        Object.assign(sh.uniforms, U, WETU);
         sh.vertexShader = "varying vec3 rP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nrP = (modelMatrix * vec4(position,1.0)).xyz;");
         sh.fragmentShader = "varying vec3 rP; uniform sampler2D uMk; uniform vec3 uMa, uMb; uniform float uMf, uSn; float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
           { vec3 h1 = vec3(rP.xz, 1.0); float dirt = uMf >= 0.0 ? uMf : 1.0 - texture2D(uMk, vec2(dot(uMa, h1), 1.0 - dot(uMb, h1))).r;
@@ -143,24 +187,18 @@
             vec3 cc = diffuseColor.rgb * (0.86 + 0.24 * n1) * (0.94 + 0.12 * n2); cc = mix(cc, vec3(0.42, 0.35, 0.26), 0.28 * smoothstep(0.5, 0.85, n3));
             vec3 dd = diffuseColor.rgb * mix(vec3(1.3, 1.1, 0.8), vec3(1.02, 0.98, 0.92), uSn) * (0.8 + 0.3 * n1) * (0.88 + 0.2 * n2) * (0.92 + 0.14 * rn(rP.xz * 14.0)); dd *= 1.0 - 0.16 * smoothstep(0.55, 0.9, n3);
             diffuseColor.rgb = mix(cc, dd, dirt); }`);
+        sh.fragmentShader = wetFrag(sh.fragmentShader, "rP.xz", "rn", "0.9");
       };
       roadMats.push(m); return m;
     };
     const roadMat = mkRoad(-1);
     const smooth = (ps) => { if (ps.length < 3) return ps; const o = [ps[0]]; for (let i = 0; i < ps.length - 1; i++) { const a = ps[Math.max(0, i - 1)], b = ps[i], c = ps[i + 1], d = ps[Math.min(ps.length - 1, i + 2)], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 3)); for (let k = 1; k <= n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } return o; };
     const ribbon = (ps, wd2, y) => { const pos = [], idx = [], nor = []; ps.forEach((p, i) => { const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, k = (wd2 / 2) * (1 + 0.05 * Math.sin(i * 1.7)); pos.push(p[0] + nx * k, y, p[1] + nz * k, p[0] - nx * k, y, p[1] - nz * k); nor.push(0, 1, 0, 0, 1, 0); if (i) { const o = i * 2; idx.push(o - 2, o, o - 1, o - 1, o, o + 1); } }); const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(pos.map((_, i) => 0).slice(0, (pos.length / 3) * 2), 2)); g.setIndex(idx); return g; };
-    // 一整张平的路面（带洞），只留朝上的面
-    const flat = (g, y) => {
-      const sh = new Lo(g[0].map(([x, z]) => new oe(x, -z))); sh.holes = g.slice(1).map((r5) => new Lo(r5.map(([x, z]) => new oe(x, -z))));
-      const e = new Uo(sh, { depth: 0.01, bevelEnabled: false }).rotateX(-Math.PI / 2), t = e.index ? e.toNonIndexed() : e, a = t.attributes.position, n = t.attributes.normal, pos = [];
-      for (let i = 0; i < a.count; i += 3) if (n.getY(i) > 0.5) for (let k = 0; k < 3; k++) pos.push(a.getX(i + k), y, a.getZ(i + k));
-      const o = new gt(); o.setAttribute("position", new Qe(pos, 3)); o.setAttribute("normal", new Qe(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); o.setAttribute("uv", new Qe(new Float32Array((pos.length / 3) * 2), 2)); return o;
-    };
     {
-      const m = new B($l(VIL.RP.map((g) => flat(g, 0.04))), roadMat); m.receiveShadow = true; m.name = "roads"; G.add(m);
+      const m = new B(splitHill($l(VIL.RP.map((g) => flat(g, 0.04)))), roadMat); m.receiveShadow = true; m.name = "roads"; G.add(m);
       // 底板外面：每条路接着往远处走
       const far = (gs, mat) => { if (!gs.length) return; const f = new B($l(gs), mat); f.name = "roadsFar"; E.FAR.add(f); }, rb = (r5) => ribbon(smooth(r5.slice(1)), r5[0], 0.04).toNonIndexed();
-      far(VIL.RO.map((g) => flat(g, 0.04)), roadMat); far(VIL.RE.filter((_, i) => VIL.RC.includes(i)).map(rb), mkRoad(0)); far(VIL.RE.filter((_, i) => !VIL.RC.includes(i)).map(rb), mkRoad(1));
+      far(VIL.RO.map((g) => splitHill(flat(g, 0.04))), roadMat); far(VIL.RE.filter((_, i) => VIL.RC.includes(i)).map(rb), mkRoad(0)); far(VIL.RE.filter((_, i) => !VIL.RC.includes(i)).map(rb), mkRoad(1));
       // 大门口到马路的土路，跟院子前面那块地是一样的土
       const d = new B(new xe(16.2, 0.0195, 5.704).translate(4.5, 0.00975, -2.848), Fi(15920354)); d.receiveShadow = true; d.castShadow = false; G.add(d); Nr(d);
     }
@@ -172,21 +210,24 @@
       const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setIndex(idx);
       const m = P(0xcdc4b0, { side: 2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 });
       m.onBeforeCompile = (sh) => {
+        Object.assign(sh.uniforms, WETU);
         sh.vertexShader = "varying vec2 yU; varying vec3 yP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nyU = uv; yP = (modelMatrix * vec4(position,1.0)).xyz;");
         sh.fragmentShader = "varying vec2 yU; varying vec3 yP; float yh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float yn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(yh(i),yh(i+vec2(1,0)),f.x),mix(yh(i+vec2(0,1)),yh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
           { vec2 cell = floor(yU / 3.6), q = abs(fract(yU / 3.6) - 0.5) * 3.6; float fw = fwidth(yU.x) + fwidth(yU.y), ln = smoothstep(1.8 - 0.035 - fw, 1.8 - 0.01, max(q.x, q.y)) * (1.0 - smoothstep(0.05, 0.5, fw));
             diffuseColor.rgb *= (0.94 + 0.1 * yh(cell)) * (0.86 + 0.22 * yn2(yP.xz * 0.6)) * (0.95 + 0.1 * yn2(yP.xz * 6.0));
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.32, 0.27, 0.2), 0.3 * smoothstep(0.55, 0.9, yn2(yP.xz * 0.45 + 3.0))); diffuseColor.rgb *= 1.0 - 0.45 * ln; }`);
+        sh.fragmentShader = wetFrag(sh.fragmentShader, "yP.xz", "yn2", "0.7");
       };
-      const mesh = new B(g, m); mesh.receiveShadow = true; G.add(mesh);
+      const mesh = new B(splitHill(g), m); mesh.receiveShadow = true; G.add(mesh);
       onSeason.push((s) => m.color.set((PAL[s] || PAL.autumn).y));
     }
 
     /* ---------- 水塘 ---------- */
+    const WATER = -0.78, BANKS = [], PLV = PONDS.map((p) => Math.min(...p.map((a) => HILL(a[0], a[1]))) + WATER); // 每个塘的水面高（真实高度）；顶点里先减掉地势，显卡再加回来，水面就是平的
     const WU = { uT: E.U.time, uSky: { value: new Be(0xdfe6ea) } }, waters = [];
     for (const k of ["w", "d", "a"]) {
       const gs = VIL.W.filter((w3) => w3[0] === k).map((w3) => new Uo(new Lo(w3.slice(1).map(([x, z]) => new oe(x, -z))), { depth: 0.02, bevelEnabled: false }).rotateX(-Math.PI / 2).toNonIndexed());
-      if (!gs.length) continue;
+      if (!gs.length) continue; VIL.W.filter((w3) => w3[0] === k).forEach((w3, i) => { const p = gs[i].attributes.position, L0 = PLV[VIL.W.indexOf(w3)]; for (let j = 0; j < p.count; j++) p.setY(j, p.getY(j) + L0 - HILL(p.getX(j), p.getZ(j))); });
       const col = { w: 0x3d5148, d: 0x26343a, a: 0x8fa964 }[k], m = P(col, { roughness: k === "a" ? 0.95 : 0.25, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -5 }); m.userData.c0 = col; m.userData.k = k;
       if (k === "a") m.onBeforeCompile = (sh) => {
         sh.vertexShader = "varying vec3 wP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nwP = (modelMatrix * vec4(position,1.0)).xyz;");
@@ -203,31 +244,57 @@
           .replace("#include <opaque_fragment>", `{ vec3 V2 = normalize(cameraPosition - wP); vec2 q = wP.xz * 0.9; float r1 = wn2(q + uT * 0.35) + wn2(q * 2.3 - uT * 0.5) - 1.0; float f = pow(1.0 - clamp(V2.y + r1 * 0.07 * (1.0 - V2.y), 0.0, 1.0), 3.0); outgoingLight = mix(outgoingLight, uSky, clamp(0.08 + f * 0.85, 0.0, 0.92)); }
           #include <opaque_fragment>`);
       };
-      const mesh = new B($l(gs), m); mesh.position.y = k === "a" ? 0.05 : 0.035; mesh.receiveShadow = true; G.add(mesh); waters.push(m);
+      const mesh = new B($l(gs), m); mesh.receiveShadow = true; G.add(mesh); waters.push(m);
     }
-    { // 塘埂
-      const mk = (k, col) => { const gs = VIL.W.filter((w3) => (w3[0] === "d") === k).map((w3) => { const ps = w3.slice(1); ps.push(ps[0]); return ribbon(ps, 1.5, 0.075); }); const m = P(col, { side: 2, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -8 }); G.add(new B($l(gs), m)); return m; };
-      const b1 = mk(true, 0x9a855f), b2 = mk(false, 0x9a855f); for (const w3 of VIL.W) { const ps = w3.slice(1); ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length]; SEGS.push([a[0], a[1], b[0], b[1]]); }); }
-      onSeason.push((s) => { const sn2 = s === "snow"; for (const b of [b1, b2]) b.color.setHex(sn2 ? 0xe2e3e2 : s === "summer" ? 0x7f8a52 : 0x9a855f); waters.forEach((m) => { m.color.setHex(m.userData.c0); if (sn2) m.color.lerp(new Be(0xc2ced4), m.userData.k === "d" ? 0.35 : 0.6); else if (m.userData.k === "a" && s === "winter") m.color.setHex(0x74805a); }); });
-      ticks.push(() => { WU.uSky.value.copy(Ae.background && Ae.background.isColor ? Ae.background : X.dio ? new Be(0xe6e4de) : Nh).multiplyScalar(1 - X.night * 0.9); });
+    { // 塘边的土坡：岸上一圈踩实的土，往下是斜坡，水边一道湿泥
+      const pos = [], idx = [], cols = { n: [], g: [], s: [] }, nr = rnd(515), step = LOW ? 3.2 : 2.1;
+      const pal = { n: [0x9a855f, 0x947e58, 0x8a7350, 0x65543b, 0x453a2a], g: [0x7f8a4e, 0x7a8845, 0x7c7549, 0x615437, 0x453a2a], s: [0xe2e3e2, 0xdadcdd, 0xa9a59c, 0x5b544a, 0x35312b] }, hc = {}; for (const k in pal) hc[k] = pal[k].map(hx);
+      PONDS.forEach((p0, wi2) => {
+        let A = 0; p0.forEach((a, i) => { const b = p0[(i + 1) % p0.length]; A += a[0] * b[1] - b[0] * a[1]; });
+        const ps = []; p0.forEach((a, i) => { const b = p0[(i + 1) % p0.length], n = Math.max(1, Math.round(len2(a, b) / step)); for (let k = 0; k < n; k++) ps.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); SEGS.push([a[0], a[1], b[0], b[1]]); });
+        const n = ps.length, o = pos.length / 3, sg = A > 0 ? 1 : -1, deep = Math.min(1, Math.sqrt(Math.abs(A) / 2) / 22), w1 = nr() * 9, w2 = nr() * 9;
+        ps.forEach((p, i) => {
+          const a = ps[(i + n - 1) % n], b = ps[(i + 1) % n], l = len2(a, b) || 1, nx = (-(b[1] - a[1]) / l) * sg, nz = ((b[0] - a[0]) / l) * sg, u = (i / n) * TAU;
+          const m = (0.95 + 0.28 * Math.sin(u * 7 + w1) + 0.2 * Math.sin(u * 17 + w2) + (nr() - 0.5) * 0.25) * deep, out = Math.max(0.1, Math.min(1.0, roadDist(p[0], p[1]) - 0.12)), j3 = (nr() - 0.5) * 0.06;
+          const T0 = HILL(p[0], p[1]), Lw = PLV[wi2], ex2 = 1 + (T0 + WATER - Lw) * 0.8; // 塘在坡上时，高的那边岸坡长一些
+          [[out, T0 + 0.03], [out * 0.35, T0 + 0.05 + 0.05 * out + j3], [-0.3 * m * ex2, T0 - 0.24 - (ex2 - 1) * 0.4 + j3], [-1.35 * m * ex2, Lw - 0.14], [-2.9 * m * ex2, Lw - 0.92]].forEach(([d, y0], k) => { const X9 = p[0] - nx * d, Z9 = p[1] - nz * d; pos.push(X9, y0 - HILL(X9, Z9), Z9); const v = 0.88 + nr() * 0.24; for (const c in cols) cols[c].push(...hc[c][k].map((q2) => q2 * v)); });
+          BANKS.push([p[0], p[1], nx, nz, m, wi2, out]);
+          for (let k = 0; k < 4; k++) { const c = o + i * 5 + k, d = o + ((i + 1) % n) * 5 + k; sg > 0 ? idx.push(c, c + 1, d, d, c + 1, d + 1) : idx.push(c, d, c + 1, d, d + 1, c + 1); }
+        });
+      });
+      const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); const ca = {}; for (const c in cols) ca[c] = new Qe(cols[c], 3); g.setAttribute("color", ca.n); g.setIndex(idx); g.computeVertexNormals();
+      const m = P(0xffffff, { vertexColors: true, side: 2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }), bm = new B(g, m); bm.receiveShadow = true; bm.name = "banks"; G.add(bm);
+      onSeason.push((s) => { const sn2 = s === "snow"; g.setAttribute("color", sn2 ? ca.s : s === "summer" || s === "spring" ? ca.g : ca.n); waters.forEach((m) => { m.color.setHex(m.userData.c0); if (sn2) m.color.lerp(new Be(0xc2ced4), m.userData.k === "d" ? 0.35 : 0.6); else if (m.userData.k === "a" && s === "winter") m.color.setHex(0x74805a); }); });
+      ticks.push(() => { WU.uSky.value.copy(!X.dio && Ae.background && Ae.background.isColor ? Ae.background : X.dio ? new Be(0xa9bcc6) : Nh).multiplyScalar(1 - X.night * 0.9); WETU.uSkyW.value.copy(WU.uSky.value); });
     }
 
     /* ---------- 房子 ---------- */
+    // 窗户、门灯：天擦黑陆续亮，睡觉时间各家不一样，早起的先亮。aL = [多黑才开, 几点以后开, 几点关, 早上几点开]，aK = 灯的颜色（0 黄灯泡 1 节能灯 2 看电视）
+    const LTU = { uN: { value: 0 }, uH: { value: 9 }, uTm: E.U.time };
+    const LON = "attribute vec4 aL; attribute float aK; uniform float uN, uH, uTm; varying float vOn, vKd; float lampOn() { float ev = step(12.0, uH) * smoothstep(aL.x - 0.05, aL.x + 0.05, uN) * smoothstep(aL.y - 0.02, aL.y + 0.02, uH) * (1.0 - smoothstep(aL.z - 0.02, aL.z + 0.02, uH)); float mo = (1.0 - step(12.0, uH)) * smoothstep(aL.w - 0.02, aL.w + 0.02, uH) * smoothstep(0.1, 0.3, uN); return max(ev, mo); }\n";
+    const LCOL = "vec3 lampCol(float k, float t) { return k < 0.5 ? vec3(1.0, 0.62, 0.26) : k < 1.5 ? vec3(0.98, 0.9, 0.72) : vec3(0.42, 0.58, 0.95) * (0.75 + 0.25 * sin(t * 7.0) * sin(t * 2.3 + 1.0)); }\n";
+    const WinB = () => { const a = { p: [], n: [], c: [], u: [], l: [], k: [] }, idx = []; return { a, n: () => idx.length / 3,
+      quad(M, pts, c, l, k, vt = 1) { const o = a.p.length / 3, v = pts.map((p) => new w(...p).applyMatrix4(M)), n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize(); v.forEach((p, i) => { a.p.push(p.x, p.y, p.z); a.n.push(n.x, n.y, n.z); a.c.push(...c); a.u.push(i === 1 || i === 2 ? 1 : 0, i > 1 ? vt : 0); a.l.push(...l); a.k.push(k); }); idx.push(o, o + 1, o + 2, o, o + 2, o + 3); },
+      geo() { const g = new gt(); for (const [k, nm, sz] of [["p", "position", 3], ["n", "normal", 3], ["c", "color", 3], ["u", "uv", 2], ["l", "aL", 4], ["k", "aK", 1]]) g.setAttribute(nm, new Qe(a[k], sz)); g.setIndex(idx); return g; } }; };
+    const WIN = WinB(), GLOW = WinB(), rl = rnd(7070), OFF4 = [9, 99, 0, 99], CHIM = [], DOORS = [];
     const TILE = { g: [0x5d6164, 0x686a6b, 0x6f6c67], t: [0x6d4c3e, 0x614839], o: [0x96583f, 0x8c5140], e: [0x8c463a, 0x84453c], r: [0x5a2b2b, 0x61302f], b: [0x5b74a0, 0x7488b0], w: [0xdfe4e6, 0xe8ebec], s: [0x6b625a, 0x5f5a55] };
     function vhouse(K, h, r, near, lite) {
       const [px, pz, L, W, yaw, st0, fl] = h, M = new ft().makeRotationY(yaw).setPosition(px, 0, pz);
+      const tiny = L * W < 34, lived = !tiny && st0 !== "s" && st0 !== "w" && !(st0 === "b" && fl !== 2) && rl() < 0.92, thr = 0.3 + rl() * 0.5, offT = 20.2 + 2.6 * Math.pow(rl(), 0.75), mor = rl() < 0.42 ? 4.9 + rl() * 1.2 : 99, kd = rl() < 0.58 ? 0 : 1, tv = rl() < 0.5;
+      const kit = tiny && L * W > 11 && rl() < 0.75 ? [0.22 + rl() * 0.3, 0, 18.7 + rl() * 1.1, rl() < 0.4 ? 5 + rl() * 0.8 : 99] : null; // 厨房：做饭时亮
       const x = L / 2, z = W / 2, two = fl === 2, shed = st0 === "s", steel = st0 === "w" || (st0 === "b" && !two), flat = st0 === "f";
-      const H = two ? 6.3 : shed ? 2.3 + r() * 0.3 : steel ? 3.1 : 3.3;
+      const H = two ? 6.3 : shed ? 2.15 + r() * 0.3 : tiny ? 2.45 : steel ? 3.1 : 3.3;
       const pick = (a) => hx(a[(r() * a.length) | 0]);
       const wall = two ? pick([0xe2ddd0, 0xd9d4c8, 0xe6dbc8, 0xd3d6d2]) : shed || st0 === "t" || st0 === "o" ? pick([0x99604c, 0x8f5a48, 0xa36f5b, 0x9c6652]) : pick([0xd8d0c0, 0x99604c, 0xcfc8ba, 0xa36f5b]);
       const side = two && r() < 0.5 ? hx(0xa86a52) : wall, trim = hx(0xc9c4b8), dark = hx(0x232a30), blue = hx(0x4d6f86), wood = hx(0x5a3a28), red = hx(0xa8281e), door = r() < 0.5 ? hx(0x7a2f26) : hx(0x5a4030);
       K.box(M, -x, x, 0, H, -z, z, side); K.box(M, -x, x, 0, H, z, z + 0.04, wall);
-      K.box(M, -x - 0.03, x + 0.03, 0, 0.45, -z - 0.03, z + 0.07, hx(0x8f8a80));
-      const n = shed ? Math.max(1, Math.round(L / 6)) : Math.min(7, Math.max(3, Math.round(L / 3.5)) | 1), bw = L / n;
-      const win = (cx, y, ww, hh, zz, back) => {
-        const s = back ? -1 : 1, z1 = zz * s, a = (p, q3) => (s > 0 ? [z1 + p, z1 + q3] : [z1 - q3, z1 - p]), lit = r() < 0.4 && !back;
+      K.box(M, -x - 0.03, x + 0.03, px < -58 ? -0.7 : 0, 0.45, -z - 0.03, z + 0.07, hx(0x8f8a80));
+      const n = shed ? Math.max(1, Math.round(L / 6)) : tiny && L < 7 ? 1 : Math.min(7, Math.max(3, Math.round(L / 3.5)) | 1), bw = L / n;
+      const win = (cx, y, ww, hh, zz, back, up) => {
+        const s = back ? -1 : 1, z1 = zz * s, a = (p, q3) => (s > 0 ? [z1 + p, z1 + q3] : [z1 - q3, z1 - p]), _u = r();
+        const q9 = rl(), li = !lived ? OFF4 : back ? (q9 < 0.35 ? [thr + 0.05, 18.6 + q9 * 3, offT + 0.2, 99] : OFF4) : up ? (q9 < 0.62 ? [thr, 19 + q9 * 2.4, Math.min(22.6, offT + 0.25), q9 < 0.2 ? mor : 99] : OFF4) : q9 < 0.8 ? [thr + q9 * 0.05, 0, offT - q9 * 0.5, mor] : OFF4;
         if (!lite) K.box(M, cx - ww / 2 - 0.08, cx + ww / 2 + 0.08, y - 0.08, y + hh + 0.08, ...a(-0.02, 0.05), trim, true);
-        (lit ? litGeo : K).face(M, (s > 0 ? [[-1, 0], [1, 0], [1, 1], [-1, 1]] : [[1, 0], [-1, 0], [-1, 1], [1, 1]]).map(([i, j]) => [cx + (i * ww) / 2, y + j * hh, z1 + s * 0.06]), two ? blue : dark);
+        WIN.quad(M, (s > 0 ? [[-1, 0], [1, 0], [1, 1], [-1, 1]] : [[1, 0], [-1, 0], [-1, 1], [1, 1]]).map(([i, j]) => [cx + (i * ww) / 2, y + j * hh, z1 + s * 0.06]), two ? blue : dark, li, !back && !up && tv && Math.abs(cx) < bw * 1.2 && cx > 0 ? 2 : kd);
         if (near) { K.box(M, cx - 0.025, cx + 0.025, y, y + hh, ...a(0.05, 0.085), two ? hx(0xdfe2e2) : wood); K.box(M, cx - ww / 2, cx + ww / 2, y + hh * 0.66, y + hh * 0.66 + 0.04, ...a(0.05, 0.085), two ? hx(0xdfe2e2) : wood); }
         if (near || !(LOW || lite)) K.box(M, cx - ww / 2 - 0.14, cx + ww / 2 + 0.14, y - 0.16, y - 0.08, ...a(-0.02, 0.14), trim, true);
       };
@@ -239,9 +306,17 @@
           K.box(M, cx - 0.78, cx + 0.78, 0.1, 2.5, z + 0.02, z + 0.07, trim); K.box(M, cx - 0.66, cx + 0.66, 0.1, 2.35, z + 0.06, z + 0.09, door);
           for (const s of [-1, 1]) K.box(M, cx + s * 0.94 - 0.1, cx + s * 0.94 + 0.1, 0.75, 2.2, z + 0.04, z + 0.055, red); K.box(M, cx - 0.66, cx + 0.66, 2.55, 2.75, z + 0.04, z + 0.055, red);
           K.box(M, cx - 1.2, cx + 1.2, 0, 0.12, z, z + 0.9, hx(0x9a958a));
-        } else win(cx, y + 1.0, Math.min(1.6, bw * 0.5), 1.4, z + 0.04);
+          if (!tiny) h.door = [px + Math.cos(yaw) * cx + Math.sin(yaw) * z, pz - Math.sin(yaw) * cx + Math.cos(yaw) * z];
+          if (lived) { // 堂屋：有的人家傍晚门开着，灯光照到门前
+            const open = rl() < 0.5, l1 = [thr, 0, offT - 0.4 - rl() * 0.8, mor], lamp = rl() < 0.5, l2 = [thr + 0.05, 0, offT - 0.2, rl() < 0.3 ? mor : 99], G4 = (l, k, x0, x1, y0, y1, zz, vt) => GLOW.quad(M, [[x0, y0, zz], [x1, y0, zz], [x1, y0 + (y1 - y0) * (vt || 1), zz], [x0, y0 + (y1 - y0) * (vt || 1), zz]], [1, 1, 1], l, k, vt), P5 = (l, k, x0, x1, z0, z1, a5) => GLOW.quad(M, [[x0, 0.115, z1], [x1, 0.115, z1], [x1, 0.115, z0], [x0, 0.115, z0]], [a5, a5, a5], l, k);
+            if (open) { WIN.quad(M, [[cx - 0.62, 0.14, z + 0.1], [cx + 0.62, 0.14, z + 0.1], [cx + 0.62, 2.32, z + 0.1], [cx - 0.62, 2.32, z + 0.1]], door, l1, kd); P5(l1, kd, cx - 2.6, cx + 2.6, z - 1.8, z + 5.4, 0.62); }
+            else P5(l1, kd, -x * 0.8, x * 0.8, z - 1.6, z + 3.6, 0.3);
+            if (lamp) { G4(l2, kd, cx - 2.6, cx + 2.6, 0.2, 5.0, z + 0.12, two ? 1 : (H - 0.25) / 4.8); G4(l2, 3, cx - 0.2, cx + 0.2, 2.72, 3.08, z + 0.32); P5(l2, kd, cx - 4.2, cx + 4.2, z - 2.6, z + 6.4, 0.66); }
+          } else if (kit) { WIN.quad(M, [[cx - 0.6, 0.14, z + 0.1], [cx + 0.6, 0.14, z + 0.1], [cx + 0.6, 2.2, z + 0.1], [cx - 0.6, 2.2, z + 0.1]], door, kit, 0); GLOW.quad(M, [[cx - 1.9, 0.115, z + 3.6], [cx + 1.9, 0.115, z + 3.6], [cx + 1.9, 0.115, z - 1.4], [cx - 1.9, 0.115, z - 1.4]], [0.5, 0.5, 0.5], kit, 0); }
+        } else win(cx, y + 1.0, Math.min(1.6, bw * 0.5), 1.4, z + 0.04, false, f > 0);
         if ((near || !(LOW || lite)) && i % 2 === 0) win(cx, y + 1.5, 0.9, 0.9, z, true);
       }
+      if (tiny && kit && st0 !== "f") CHIM.push([px - Math.cos(yaw) * x * 0.5, H + 0.9, pz + Math.sin(yaw) * x * 0.5, 1]);
       if (two) K.box(M, -x - 0.12, x + 0.12, 3.0, 3.16, -z - 0.05, z + 0.2, trim, true);
       if (flat) {
         const t = 0.12, p0 = H + 0.16, p1 = H + (two ? 0.75 : 0.5);
@@ -268,24 +343,26 @@
         const ex = s * (x + e), t2 = tile.map((v) => v * 0.7), a1 = [[ex, ey, z + e], [ex, ry, 0], [ex, ry + th, 0], [ex, ey + th, z + e]], a2 = [[ex, ry, 0], [ex, ey, -z - e], [ex, ey + th, -z - e], [ex, ry + th, 0]];
         K.face(M, s > 0 ? a1 : a1.reverse(), t2); K.face(M, s > 0 ? a2 : a2.reverse(), t2);
       }
-      if (!steel) { K.box(M, -x - e, x + e, ry + th - 0.04, ry + th + 0.14, -0.12, 0.12, tile.map((v) => v * 0.8)); K.box(M, x * 0.55, x * 0.55 + 0.55, H, ry + 0.8, -1, -0.5, hx(0x9c5a44)); h.chim = [px + Math.cos(yaw) * x * 0.55, ry + 1, pz - Math.sin(yaw) * x * 0.55]; }
+      if (!steel) { if (!tiny || L > 5) CHIM.push([px + Math.cos(yaw) * x * 0.55, ry + 1, pz - Math.sin(yaw) * x * 0.55, tiny ? 1 : 0]); K.box(M, -x - e, x + e, ry + th - 0.04, ry + th + 0.14, -0.12, 0.12, tile.map((v) => v * 0.8)); K.box(M, x * 0.55, x * 0.55 + 0.55, H, ry + 0.8, -1, -0.5, hx(0x9c5a44)); h.chim = [px + Math.cos(yaw) * x * 0.55, ry + 1, pz - Math.sin(yaw) * x * 0.55]; }
       if (two && st0 === "g" && r() < 0.35) { const bx = -x * 0.4, y0 = H + (ry - H) * 0.45 + 0.2; K.face(M, [[bx, y0 - 0.25, z * 0.72], [bx + 1.3, y0 - 0.25, z * 0.72], [bx + 1.3, y0 + 0.75, z * 0.45], [bx, y0 + 0.75, z * 0.45]], hx(0x2a3348)); K.box(M, bx - 0.1, bx + 1.4, y0 + 0.7, y0 + 1.05, z * 0.36, z * 0.45, hx(0xc9ccd0)); }
       return ry;
     }
-    const NEAR = [], chunks = {}, r = rnd(20260);
+    const NEAR = [], chunks = {}, r = rnd(20260), SMALL = Kit(); // SMALL：两家附近的小房子，合成一块，有影子
     const wallK = {}; // 院墙跟着所在的那一片走
     const keyOf = (x, z) => Math.floor((x + 1000) / 210) + "," + Math.floor((z + 1000) / 210);
     VIL.H.forEach((h, i) => {
       const dx = Math.max(-36 - h[0], 0, h[0] - 36), dz = Math.max(-4 - h[1], 0, h[1] - 62), near = Math.hypot(dx, dz) < 34;
-      const c = cornersOf(h[0], h[1], h[2], h[3], h[4], 0.02);
+      const c = cornersOf(h[0], h[1], h[2], h[3], h[4], 0.02), T9 = HILL(h[0], h[1]), lvl = h[0] < -58 ? (a, n0) => { for (let i = n0; i < a.length; i += 3) a[i + 1] += T9 - HILL(a[i], a[i + 2]); } : null, w0 = WIN.a.p.length;
       c.forEach((p, k) => { const q2 = c[(k + 1) % 4]; SEGS.push([p[0], p[1], q2[0], q2[1]]); });
       const xs2 = c.map((p) => p[0]), zs2 = c.map((p) => p[1]), bb = [Math.min(...xs2), Math.max(...xs2), Math.min(...zs2), Math.max(...zs2)];
       if (bb[1] > -46 && bb[0] < 58 && bb[3] > -20 && bb[2] < 76) yn.push(Object.assign(bb, { id: undefined }));
-      if (near) {
+      if (near && h[2] * h[3] < 34) vhouse(SMALL, h, r, true);
+      else if (near) {
         const K = Kit(), top = vhouse(K, h, r, true), m = K.mesh(kitMat); m.castShadow = m.receiveShadow = true; G.add(m);
         const g2 = new B(m.geometry, new Gt({ vertexColors: true, transparent: true, opacity: 0.16, depthWrite: false })); g2.visible = false; G.add(g2);
         NEAR.push({ m, gm: g2, box: new Zt(new w(bb[0] - 0.5, 0, bb[2] - 0.5), new w(bb[1] + 0.5, top + 0.4, bb[3] + 0.5)) });
-      } else vhouse((chunks[keyOf(h[0], h[1])] ||= Kit()), h, r, false, (LOW && Math.hypot(h[0], h[1] - 30) > 120) || Math.hypot(h[0], h[1] - 30) > 330);
+      } else { const K = (chunks[keyOf(h[0], h[1])] ||= Kit()), n0 = K.pos.length; vhouse(K, h, r, false, (LOW && Math.hypot(h[0], h[1] - 30) > 120) || Math.hypot(h[0], h[1] - 30) > 330); lvl && lvl(K.pos, n0); }
+      lvl && lvl(WIN.a.p, w0);
     });
     // 院墙：一圈一人多高的砖墙，正面留门
     VIL.Y.forEach((y) => {
@@ -298,7 +375,23 @@
       for (const g of [-1.7, 1.7]) { const gx = sd === 1 ? a : sd === 3 ? -a : g, gz = sd === 1 || sd === 3 ? g : b; K.box(M, gx - 0.25, gx + 0.25, 0, 2.5, gz - 0.25, gz + 0.25, brick); K.box(M, gx - 0.32, gx + 0.32, 2.5, 2.62, gz - 0.32, gz + 0.32, cap, true); const cs = [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]].map(([i, j]) => [px + c * (gx + i) + s * (gz + j), pz - s * (gx + i) + c * (gz + j)]); cs.forEach((p, i) => SEGS.push([...p, ...cs[(i + 1) % 4]])); }
     });
     for (const k in chunks) { const m = chunks[k].mesh(kitMat); m.receiveShadow = true; G.add(m); }
-    const lm = litGeo.mesh(new Gt({ color: 0x55626c, emissive: 0xffc46b, emissiveIntensity: 0, roughness: 0.4 })); G.add(lm); E.lits.push(lm.material);
+    { const m = SMALL.mesh(kitMat); m.castShadow = m.receiveShadow = true; G.add(m); }
+    { // 窗户
+      const m = new Gt({ vertexColors: true, roughness: 0.4 }), g = WIN.geo();
+      m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, LTU);
+        sh.vertexShader = LON + "varying vec2 wU;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvOn = lampOn(); vKd = aK; wU = uv;");
+        sh.fragmentShader = "varying float vOn, vKd; varying vec2 wU; uniform float uTm;\n" + LCOL + sh.fragmentShader.replace("#include <emissivemap_fragment>", `#include <emissivemap_fragment>
+          if (vOn > 0.01) { vec2 q = wU - 0.5; float cur = mix(1.0, 0.62, smoothstep(0.24, 0.3, abs(q.x))) * (0.8 + 0.35 * wU.y) * (1.0 - 0.5 * smoothstep(0.42, 0.5, max(abs(q.x), abs(q.y)))); totalEmissiveRadiance += lampCol(vKd, uTm) * vOn * cur * 0.78; diffuseColor.rgb *= 1.0 - 0.7 * vOn; }`); };
+      const mesh = new B(g, m); mesh.name = "windows"; G.add(mesh);
+      // 灯光照在墙上、地上的光晕
+      const gm3 = new ji({ color: 0xffffff, vertexColors: true, transparent: true, blending: 2, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -12 });
+      gm3.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, LTU);
+        sh.vertexShader = LON + "varying vec2 wU; varying vec3 gC;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvOn = lampOn(); vKd = aK; wU = uv; gC = color; if (vOn < 0.01) transformed = vec3(0.0, -500.0, 0.0);");
+        sh.fragmentShader = "varying float vOn, vKd; varying vec2 wU; varying vec3 gC; uniform float uTm;\n" + LCOL + sh.fragmentShader.replace("#include <opaque_fragment>", `vec2 q = (wU - 0.5) * 2.0; float d = clamp(1.0 - dot(q, q), 0.0, 1.0); vec3 gl = vKd > 2.5 ? vec3(1.0, 0.86, 0.6) * smoothstep(0.0, 0.8, d) * 1.4 : lampCol(min(vKd, 1.0), uTm) * vec3(1.0, 0.9, 0.78) * d * d * d * 0.4; outgoingLight = gl * vOn * gC; diffuseColor.a = 1.0;
+          #include <opaque_fragment>`); };
+      const gm4 = new B(GLOW.geo(), gm3); gm4.name = "glow"; gm4.renderOrder = 4; gm4.frustumCulled = false; G.add(gm4);
+      ticks.push(() => { LTU.uN.value = X.night; LTU.uH.value = X.hour; gm4.visible = X.night > 0.1; });
+    }
 
     /* ---------- 树：树干带枝，冬天落叶后还有样子 ---------- */
     {
@@ -334,12 +427,22 @@
       onSeason.push((s) => {
         gone.forEach((_, i) => tm.setMatrixAt(i, tb[i])); tm.instanceMatrix.needsUpdate = true;
         const C = { spring: [0xa8bf6a, 0x8aa858], summer: [0x7d9a55, 0x66854a], autumn: [0xc99a3a, 0x93903f], winter: [0x6e6a52, 0x6e6a52], snow: [0xe8ecef, 0xe8ecef] }[s] || [0x7d9a55, 0x66854a];
-        list.forEach(([, , , ev, v], i) => { cm.setMatrixAt(i, (s === "winter" || s === "snow") && !ev ? zero : base[i]); ev ? col.setHex(s === "snow" ? 0xc9d3d0 : 0x5c7a50) : col.setHex(C[0]).lerp(c2.setHex(C[1]), v); cm.setColorAt(i, col.multiplyScalar(0.82 + v * 0.26)); });
+        list.forEach(([, , , ev, v], i) => { cm.setMatrixAt(i, (s === "winter" || s === "snow") && !ev ? zero : base[i]); ev ? col.setHex(s === "snow" ? 0xc9d3d0 : 0x5c7a50) : (s === "spring" && v > 0.86 ? col.setHex(v > 0.93 ? 0xf0b7c4 : 0xf3ece2) : col.setHex(C[0]).lerp(c2.setHex(C[1]), v)); cm.setColorAt(i, col.multiplyScalar(0.82 + v * 0.26)); });
         cm.instanceMatrix.needsUpdate = true; if (cm.instanceColor) cm.instanceColor.needsUpdate = true;
         gone.clear();
         RSN.value = s === "snow" ? 0.85 : 0; for (const m of roadMats) { m.color.setHex(Si.road); if (s === "snow") m.color.lerp(c2.setHex(0xe6e9ec), 0.36); }
         paint(s);
       });
+    }
+
+    /* ---------- 房子之间的灌木、竹丛 ---------- */
+    {
+      const r7 = rnd(8181), leaf = [], N5 = LOW ? 10 : 20; for (let i = 0; i < N5; i++) { const a = r7() * TAU, el = Math.pow(r7(), 0.8), rad = Math.sqrt(1 - el * el * 0.8) * (0.35 + 0.45 * r7()), sz = (LOW ? 0.95 : 0.72) * (0.85 + r7() * 0.3), g = new jt(sz, sz); g.applyQuaternion(new mn().setFromEuler(new ti(r7() * 6.28, r7() * 6.28, r7() * 6.28))); const d = new w(Math.cos(a) * rad, 0.2 + el * 0.66, Math.sin(a) * rad); g.translate(d.x, d.y, d.z); const n = g.attributes.normal, p = g.attributes.position; for (let k = 0; k < 4; k++) { const v = new w(p.getX(k), p.getY(k) * 0.9 + 0.25, p.getZ(k)).normalize(); n.setXYZ(k, v.x, v.y, v.z); if (p.getY(k) < 0) p.setY(k, 0); } leaf.push(g); }
+      const ls = VIL.S.filter((s5, i) => (!LOW || i % 5 < 3 || Math.hypot(s5[0], s5[1] - 30) < 60) && !inHouse(s5[0], s5[1]) && !inCore(s5[0], s5[1], 1.5) && roadDist(s5[0], s5[1]) > s5[2] * 0.6), n = ls.length, mat = new Gt({ color: 0xffffff, map: fineLeaf, alphaTest: 0.34, side: 2, roughness: 0.95 }), im = new mi($l(leaf), mat, n), o = new tn(), c = new Be(), c2 = new Be(), kd = ls.map(() => [r7(), r7(), r7()]);
+      E.swayLeaves(mat); flatLeaf(mat);
+      ls.forEach(([x, z, R], i) => { const [a, b] = kd[i], h = R * (0.95 + b * 0.9); o.position.set(x, -0.06, z); o.rotation.set(0, a * 7, 0); o.scale.set(R * 1.4, h * 1.15, R * 1.4); o.updateMatrix(); im.setMatrixAt(i, o.matrix); if (R > 1) SEGS.push([x - R * 0.35, z, x + R * 0.35, z]); });
+      im.frustumCulled = false; im.receiveShadow = true; G.add(im);
+      onSeason.push((s) => { const C = { spring: [0x8fae58, 0x6f9448], summer: [0x6d9049, 0x54783e], autumn: [0x9a8a45, 0x7a7a42], winter: [0x857a5a, 0x6f6a4e], snow: [0xcfd4d6, 0xb4babb] }[s]; kd.forEach(([a, , e], i) => { const ev = e < 0.3; ev ? c.setHex(s === "snow" ? 0xb9c4c0 : 0x5a7a4c) : c.setHex(C[0]).lerp(c2.setHex(C[1]), a); im.setColorAt(i, c.multiplyScalar(0.78 + a * 0.3)); }); im.instanceColor.needsUpdate = true; });
     }
 
     /* ---------- 成片的树林（杨树、杉树） ---------- */
@@ -348,7 +451,7 @@
       for (const g of VIL.G) { const xs2 = g.map((p) => p[0]), zs2 = g.map((p) => p[1]); for (let x = Math.min(...xs2); x < Math.max(...xs2); x += sp) for (let z = Math.min(...zs2); z < Math.max(...zs2); z += sp) { const a = x + (r3() - 0.5) * 2.2, b = z + (r3() - 0.5) * 2.2; if (inPoly(a, b, g) && VIL.inside(a, b, 3) && !inHouse(a, b) && !inCore(a, b, 3) && roadDist(a, b) > 1.2) pts.push([a, b, r3(), r3()]); } }
       const leaf = [], r4 = rnd(31); for (let i = 0; i < (LOW ? 6 : 9); i++) { const g = new jt(1.5, 1.5); g.applyQuaternion(new mn().setFromEuler(new ti(r4() * 6.28, r4() * 6.28, r4() * 6.28))); const d = new w(r4() - 0.5, r4() - 0.5, r4() - 0.5).normalize().multiplyScalar(0.35 + r4() * 0.4); g.translate(d.x, d.y, d.z); const n = g.attributes.normal, p = g.attributes.position; for (let k = 0; k < 4; k++) { const v = new w(p.getX(k), p.getY(k) + 0.6, p.getZ(k)).normalize(); n.setXYZ(k, v.x, v.y, v.z); } leaf.push(g); }
       const mat = new Gt({ color: 0xffffff, map: fineLeaf, alphaTest: 0.34, side: 2, roughness: 0.95 }), n = pts.length, o = new tn(), c = new Be(), c2 = new Be();
-      flatLeaf(mat);
+      E.swayLeaves(mat); flatLeaf(mat);
       const cr = new mi($l(leaf), mat, n), tk = new mi(new ce(0.012, 0.02, 1, 4, 1, true).translate(0, 0.5, 0), P(0x5f5245, { roughness: 1 }), n);
       pts.forEach(([x, z, a, b], i) => { const h = 9 + a * 4.5, R = sp * (0.36 + b * 0.1) + (LOW ? 0 : 0.5); o.position.set(x, 0, z); o.rotation.set(0, a * 9, 0); o.scale.set(h, h * 0.9, h); o.updateMatrix(); tk.setMatrixAt(i, o.matrix); o.position.set(x, h * 0.62, z); o.scale.set(R, h * 0.36, R); o.updateMatrix(); cr.setMatrixAt(i, o.matrix); SEGS.push([x - 0.14, z, x + 0.14, z]); });
       cr.frustumCulled = tk.frustumCulled = false; G.add(cr, tk);
@@ -392,16 +495,19 @@
     /* ---------- 沙盘：整个村子一块底板 ---------- */
     const PLATE = new nt(); Ae.add(PLATE);
     {
-      const top = new B(quad(P4, () => [0, 0]), ss.material); top.position.y = -0.01; top.receiveShadow = true; PLATE.add(top); Nr(top);
-      const HH = 13, skirt = (ps, y0, y1, mat, uvK) => { const pos = [], uv = [], idx = []; let u = 0; ps.forEach((a, i) => { const b = ps[(i + 1) % 4], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = pos.length / 3; pos.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]); uv.push(u, 0, u + l / uvK, 0, u + l / uvK, _t.H, u, _t.H); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); u += l / uvK; }); const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return new B(g, mat); };
+      const top = new B(uvOf(GND.clone(), COUT), ss.material); top.position.y = -0.01; top.receiveShadow = true; PLATE.add(top); Nr(top);
+      const HH = 13, skirt = (ps, y0, y1, mat, uvK) => { const pos = [], uv = [], idx = []; let u = 0; ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length], l = Math.hypot(b[0] - a[0], b[1] - a[1]), o = pos.length / 3; pos.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y1, a[1]); uv.push(u, 0, u + l / uvK, 0, u + l / uvK, _t.H, u, _t.H); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); u += l / uvK; }); const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setIndex(idx); g.computeVertexNormals(); return new B(g, mat); };
       const grow = (m) => { const p = VIL.P, cx = p.reduce((a, b) => a + b[0], 0) / 4, cz = p.reduce((a, b) => a + b[1], 0) / 4; return p.map(([x, z]) => { const l = Math.hypot(x - cx, z - cz); return [x + ((x - cx) / l) * m, z + ((z - cz) / l) * m]; }); };
-      PLATE.add(skirt(VIL.P, -HH, -0.01, new Gt({ map: Mg, roughness: 0.95, side: 2 }), 10));
+      const dense = VIL.P.flatMap((a, i) => { const b = VIL.P[(i + 1) % 4], n = Math.ceil(len2(a, b) / 10); return Array.from({ length: n }, (_, k) => [a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); });
+      PLATE.add(skirt(dense, -HH, -0.01, new Gt({ map: Mg, roughness: 0.95, side: 2 }), 10));
       const wood = P(3878695, { roughness: 0.6, side: 2 }), b0 = grow(9); PLATE.add(skirt(b0, -HH - 4, -HH, wood, 4));
       const lid = new gt(); lid.setAttribute("position", new Qe(b0.flatMap(([x, z]) => [x, -HH, z]), 3)); lid.setIndex([0, 2, 1, 0, 3, 2]); lid.computeVertexNormals(); PLATE.add(new B(lid, wood));
     }
     // 原来两家院子各自的小底板不要了
     Wo.visible = false; q.uncle && q.uncle.traverse((m) => { if (m.isMesh && (Array.isArray(m.material) ? m.material.includes(_i) : m.geometry.type === "BoxGeometry" && m.position.y < -1)) m.visible = false; });
-    ss.geometry = new jt(2300, 2300); ss.position.x = 3; ss.position.z = 260; Nr(ss);
+    { const a = 1150, sq = [[3 - a, 260 - a], [3 + a, 260 - a], [3 + a, 260 + a], [3 - a, 260 + a]], g = $l([splitHill(flat([sq, P4], 0)), GND.clone()].map((q2) => { q2.setAttribute("uv", new Ct(new Float32Array(q2.attributes.position.count * 2), 2)); return q2; })); ss.geometry = g; ss.rotation.set(0, 0, 0); ss.position.x = 0; ss.position.z = 0; Nr(ss); }
+    // 远处的大田也跟着地势走
+    E.FAR.updateMatrixWorld(true); E.FAR.traverse((m) => { if (!m.isMesh || m.isInstancedMesh) return; m.geometry.computeBoundingBox(); const b = m.geometry.boundingBox; if (b.min.x + m.position.x > -66 || (b.max.x - b.min.x) < 40) return; const g = m.geometry.clone(); g.translate(m.position.x, 0, m.position.z); m.position.x = m.position.z = 0; m.geometry = splitHill(g); });
     const Gr0 = Gr;
     Gr = function (n, e) { Gr0(n, e); Wo.visible = false; hM.visible = pM.visible = false; PLATE.visible = n; ss.visible = !n; };
     PLATE.visible = Ti; hM.visible = pM.visible = false; // 原来门口那一截路和路边：换成村里整张的了
@@ -459,5 +565,5 @@
     let fwdT = 0;
     ticks.push((dt) => { const go = X.walk && !window.__room && (En.w || En.arrowup || En["pad-f"]) && !inCore(Le.position.x, Le.position.z, 6); fwdT = go ? fwdT + dt : 0; window.__boost = 1 + Math.min(1.8, Math.max(0, fwdT - 1.2) * 0.6); });
     const YC = VIL.Y.map((y) => cornersOf(y[0], y[1], y[2], y[3], y[4], 0.15)), inYard = (x, z) => YC.some((c, i) => Math.abs(VIL.Y[i][0] - x) + Math.abs(VIL.Y[i][1] - z) < 90 && inPoly(x, z, c));
-    return { G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
+    return { ALLR, PLV, CHIM, LTU, HC, HG, HILL, BANKS, WATER, PONDS, flatLeaf, fineLeaf, cornersOf, WU, len2, G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
   }

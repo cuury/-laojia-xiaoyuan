@@ -8529,7 +8529,11 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 #ifdef USE_INSTANCING
 	mvPosition = instanceMatrix * mvPosition;
 #endif
-mvPosition = modelViewMatrix * mvPosition;
+{ vec4 hP = modelMatrix * mvPosition;
+	mvPosition = modelViewMatrix * mvPosition;
+	float hT = clamp((-235.0 - hP.x) / 205.0, 0.0, 1.0), hD = clamp((-66.0 - hP.x) / 56.0, 0.0, 1.0);
+	if (hD > 0.0 && hP.y > -6.0) mvPosition.xyz += viewMatrix[1].xyz * (8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD));
+}
 gl_Position = projectionMatrix * mvPosition;`,
     y_ = `#ifdef DITHERING
 	gl_FragColor.rgb = dithering( gl_FragColor.rgb );
@@ -9349,6 +9353,8 @@ vec3 CustomToneMapping( vec3 color ) { return color; }`,
 		worldPosition = instanceMatrix * worldPosition;
 	#endif
 	worldPosition = modelMatrix * worldPosition;
+	{ vec4 hP = worldPosition; float hT = clamp((-235.0 - hP.x) / 205.0, 0.0, 1.0), hD = clamp((-66.0 - hP.x) / 56.0, 0.0, 1.0);
+	if (hD > 0.0 && hP.y > -6.0) worldPosition.y += 8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD); }
 #endif`,
     F_ = `varying vec2 vUv;
 uniform mat3 uvTransform;

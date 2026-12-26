@@ -14,6 +14,7 @@
     const NB = 17, TW = 12; // 贴图宽 12 → 每行 3 根骨头，6 行
 
     /* ---------- 小型建模工具：把几个部件攒进一份几何 ---------- */
+    let QF = 1; // 面数打几折（村里走路的人离得远，少用些面）
     function Builder() {
       const pos = [], nor = [], col = [], si = [], sw = [], pat = [], idx = [];
       const api = {
@@ -43,6 +44,7 @@
         },
         // 一圈一圈往上（或往下）叠：rings [{y,x,z,rf 前,rb 后,rz 左右,c,b,k,sq 方不方}]
         loft(rings, seg, { cap0 = true, cap1 = true, a0 = 0, a1 = Math.PI * 2 } = {}) {
+          if (QF < 1) seg = Math.max(5, Math.round(seg * QF));
           const closed = a1 - a0 > 6.28, V = [], F = [], S = closed ? seg : seg + 1;
           for (const r of rings) for (let i = 0; i < S; i++) {
             const a = a0 + ((a1 - a0) * i) / seg, ca = Math.cos(a), sa = Math.sin(a), q2 = r.sq || 1;
@@ -62,6 +64,7 @@
         },
         // 椭球，f 可以再捏一捏
         ball(c, r, color, b, { w = 10, h = 7, f, k = 0, rot } = {}) {
+          if (QF < 1) { w = Math.max(5, Math.round(w * QF)); h = Math.max(3, Math.round(h * QF)); }
           const V = [], F = [];
           for (let j = 0; j <= h; j++) for (let i = 0; i < w; i++) {
             const t = (j / h) * Math.PI, a = (i / w) * Math.PI * 2;
@@ -328,6 +331,7 @@
         const hc = hex(0x6a3a44);
         G.ball([0, 0, 0], [1, 1, 1], hc, bh, { w: 24, h: 18, k: 2, f: (p, d) => { const az = Math.atan2(Math.abs(d[2]), d[0]); return face(d, d[1] > 0.52 - 1.5 * ss2(0.55, 1.05, az) ? 0.022 : -0.02); } });
       }
+      L.extra && L.extra(G, { hex, BN, CH, HD, b1, mix2, cold, hot, kid, by, front });
       const g = G.geo();
       g.boundingSphere = new ms(new w(0, 0.85, 0), 1.5);
       return g;
@@ -376,7 +380,7 @@
       const da = [(a0 - p.pa[0]) / Math.max(dt, 1e-3), (a1 - p.pa[1]) / Math.max(dt, 1e-3)]; p.pa[0] = a0; p.pa[1] = a1;
       const moving = Math.abs(da[0]) > 0.15 && Math.abs(a0) < 0.75 ? 1 : 0;
       p.walk += (moving - p.walk) * Math.min(1, dt * 10);
-      const sit = Math.abs(a0) > 1.0 || Math.abs(a1) > 1.0;
+      const sit = !!ud.feet || Math.abs(a0) > 1.0 || Math.abs(a1) > 1.0;
       let bend = -up.rotation.z; // 上身前倾多少
       // 站着弯腰干活时膝盖也跟着弯一点，不像折尺
       const crouch = !sit && bend > 0.4 ? Math.min(0.5, (bend - 0.4) * 0.9) : 0;
@@ -388,6 +392,7 @@
           const gl = Math.max(0, -o.position.y / s) + J.ankY; // 地面在哪（按这个人的坐标）
           HJ.set(0, J.hipY, z); AN.set(0.36, Math.min(gl, J.hipY - 0.02), z * 1.25);
           if (J.hipY - gl > 0.62) AN.x = 0.3;
+          if (ud.feet) AN.set(ud.feet[r][0], ud.feet[r][1], z * 1.15); // 脚踩在踏板上
           pole.set(0.6, 1, 0); ik(HJ, AN, lt, ls, pole, mid);
           thA[r] = Math.atan2(mid.x - HJ.x, HJ.y - mid.y); shA[r] = Math.atan2(AN.x - mid.x, mid.y - AN.y); ftA[r] = 0;
         } else {
@@ -593,5 +598,5 @@
         }
       } catch (e) { if (!window.__pplErr) { window.__pplErr = String((e && e.stack) || e); console.error(e); } }
     };
-    window.__people2 = { PPL, buildPerson, LOOK, TALK };
+    window.__people2 = { PPL, buildPerson, LOOK, TALK, Builder, cloth, Body, hex, BN, NB, pose, seasonKey, dog, hen, duck, quality: (k, f) => { const q0 = QF; QF = k; try { return f(); } finally { QF = q0; } } };
   }

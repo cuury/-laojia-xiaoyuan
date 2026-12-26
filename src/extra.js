@@ -856,7 +856,8 @@
     }
     // 摩托车 / 三轮拖拉机从公路上开过
     function startVehicle() {
-      const ac = SND.ac, tractor = Math.random() < 0.35;
+      const ac = SND.ac, ag = window.__life && __life.engine(), tractor = ag ? ag.kind === "tractor" : Math.random() < 0.35;
+      if (window.__life && !ag) return; // 路上没有车就不响
       const dir = Math.random() < 0.5 ? 1 : -1;
       const pan = Mn(new w(-170 * dir, 1, -7.7), SND.far);
       const o1 = ac.createOscillator(), o2 = ac.createOscillator(), am = ac.createOscillator(), amg = ac.createGain(), g = ac.createGain(), lp = ac.createBiquadFilter();
@@ -870,18 +871,18 @@
       o1.connect(lp); o2.connect(lp); lp.connect(vca); vca.connect(g); g.connect(pan);
       g.gain.setValueAtTime(0, ac.currentTime); g.gain.linearRampToValueAtTime(tractor ? 0.5 : 0.35, ac.currentTime + 1.5);
       [o1, o2, am].forEach((o) => o.start());
-      SND.moto = { x: -170 * dir, dir, v: tractor ? 6 : 13, pan, o: [o1, o2, am], g, f0 };
+      SND.moto = { ag, x: -170 * dir, dir, v: tractor ? 6 : 13, pan, o: [o1, o2, am], g, f0 };
     }
     function tickVehicle(dt) {
       const m = SND.moto; if (!m) return;
-      m.x += m.dir * m.v * dt;
-      const p = new w(m.x, 1, -7.7);
+      if (!m.ag) m.x += m.dir * m.v * dt;
+      const p = m.ag ? new w(m.ag.x, 1, m.ag.z) : new w(m.x, 1, -7.7), vx = m.ag ? m.ag.vx || 0 : m.dir * m.v, vz = m.ag ? m.ag.vz || 0 : 0;
       if (m.pan.positionX) { m.pan.positionX.value = p.x; } else m.pan.setPosition(p.x, p.y, p.z);
       // 多普勒：靠近音调高，走远音调低
-      const to = Le.position.clone().sub(p); const vr = (m.dir * m.v * to.x) / Math.max(1, to.length());
+      const to = Le.position.clone().sub(p); const vr = (vx * to.x + vz * to.z) / Math.max(1, to.length());
       const k = 343 / (343 - vr);
       m.o[0].frequency.value = m.f0 * k; m.o[1].frequency.value = m.f0 * 2.01 * k;
-      if (Math.abs(m.x) > 175) {
+      if (m.ag ? !m.ag.vis || to.length() > 210 : Math.abs(m.x) > 175) {
         const t = SND.ac.currentTime; m.g.gain.setTargetAtTime(0, t, 0.3);
         m.o.forEach((o) => o.stop(t + 1.5)); SND.moto = null;
       }
@@ -955,7 +956,7 @@
         Xo.bark(Mn(p, SND.far), t + 0.05);
         if (Math.random() < 0.5) Xo.bark(Mn(farPos(60, 150), SND.far), t + 1.2 + Math.random() * 1.5);
       }
-      if (day && !storm && !SND.moto && due("vehicle", 45, 150)) startVehicle();
+      if (day && !storm && !SND.moto && (window.__life ? __life.engine() : due("vehicle", 45, 150))) startVehicle();
       tickVehicle(dt);
       if (day && fair && X.season !== "snow" && X.season !== "winter" && due("dove", 20, 55)) dove(Mn(farPos(30, 80, 6), SND.far), t + 0.05);
       if (X.season === "spring" && day && fair && due("cuckoo", 30, 80)) cuckoo(Mn(farPos(60, 130, 8), SND.far), t + 0.05);
@@ -1008,7 +1009,7 @@
       else if (fps > 55) { AQ.bad = 0; if (++AQ.good >= 3 && AQ.level < AQ.max) { AQ.level++; AQ.good = 0; applyQuality(); } }
       else { AQ.good = 0; AQ.bad = 0; }
     }
-    window.__env = { stars, moon, trees, clumpGeo, leafTex, swayLeaves, hills, lits, houseSpots, FAR, U, X, puddles, get bd() { return [solidParts, ghostParts]; }, noBd() { solidParts.concat(ghostParts).forEach((o) => o.parent && o.parent.remove(o)); solidParts = []; ghostParts = []; } };
+    window.__env = { ENVU, stars, moon, trees, clumpGeo, leafTex, swayLeaves, hills, lits, houseSpots, FAR, U, X, puddles, get bd() { return [solidParts, ghostParts]; }, noBd() { solidParts.concat(ghostParts).forEach((o) => o.parent && o.parent.remove(o)); solidParts = []; ghostParts = []; } };
     window.__setQuality = (l) => { AQ.level = l; applyQuality(); };
 
     // 调试用（控制台里可以用）

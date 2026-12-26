@@ -18,7 +18,7 @@
         for (let i = 1; i < pts.length - 1; i++) idx.push(o, o + i, o + i + 1);
       };
       return {
-        n: () => idx.length / 3, face,
+        n: () => idx.length / 3, face, pos,
         box(M, x0, x1, y0, y1, z0, z1, c, bottom) {
           face(M, [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], c); face(M, [[x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0]], c);
           face(M, [[x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1]], c); face(M, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], c);
@@ -29,9 +29,9 @@
     }
     const kitMat = P(0xffffff, { vertexColors: true, roughness: 0.93 });
     kitMat.onBeforeCompile = (sh) => { // 墙面有点深浅，雨水往下淌的痕迹；下雪屋顶白
-      sh.uniforms.uSn = kitMat.userData.uSn = { value: 0 };
+      sh.uniforms.uSn = kitMat.userData.uSn = kitMat.userData.uSn || { value: 0 }; sh.uniforms.uWet = E.ENVU.uWet;
       sh.vertexShader = "varying vec3 kP, kN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nkP = (modelMatrix * vec4(position,1.0)).xyz; kN = normalize(mat3(modelMatrix) * normal);");
-      sh.fragmentShader = `varying vec3 kP, kN; uniform float uSn;
+      sh.fragmentShader = `varying vec3 kP, kN; uniform float uSn, uWet;
         float kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float kn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kh(i),kh(i+vec2(1,0)),f.x),mix(kh(i+vec2(0,1)),kh(i+vec2(1,1)),f.x),f.y);}\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
         { float a = kP.x + kP.z, v = 1.0 - abs(kN.y);
           diffuseColor.rgb *= 0.86 + 0.22 * kn(vec2(a * 0.7, kP.y * 0.8));
@@ -42,6 +42,7 @@
             float row = floor(kP.y / 0.085); vec2 bq = vec2(a / 0.26 + 0.5 * mod(row, 2.0), kP.y / 0.085); vec2 bf = abs(fract(bq) - 0.5);
             float fw = fwidth(bq.y) + fwidth(bq.x); float ln2 = max(smoothstep(0.40, 0.46, bf.y), smoothstep(0.455, 0.48, bf.x)) * (1.0 - smoothstep(0.25, 1.0, fw));
             diffuseColor.rgb *= 1.02 + 0.26 * kh(floor(bq)) * (1.0 - smoothstep(0.4, 1.4, fw)) + 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.33), ln2 * 0.6); }
+          diffuseColor.rgb *= 1.0 - uWet * (0.16 + 0.2 * smoothstep(0.1, 0.5, kN.y) + 0.12 * (1.0 - smoothstep(0.0, 1.2, kP.y)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), uSn * smoothstep(0.35, 0.6, kN.y)); }`);
     };
     onSeason.push((s) => kitMat.userData.uSn && (kitMat.userData.uSn.value = s === "snow" ? 1 : 0));
@@ -99,6 +100,7 @@
     E.noBd(); [...Bd.children].forEach((c) => Bd.remove(c));
     { const a = st(31.75), old = [[-11, -1.2, -1.5, 8.5], [a + 1.5, a + 11, 0, 9], [a + 1.5, a + 10, 13, 25], [17, 29, 30.5, 38], [-6, 7, -21, -13], [13, 25, -21, -13], [31, 43, -21, -13]]; for (let i = yn.length - 1; i >= 0; i--) if (old.some((o) => o.every((v, k) => Math.abs(v - yn[i][k]) < 0.02))) yn.splice(i, 1); }
     const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, onSeason, rnd, hx });
+    const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx });
 
     /* ---------- 远处的树：换成一簇簇叶片 ---------- */
     {
