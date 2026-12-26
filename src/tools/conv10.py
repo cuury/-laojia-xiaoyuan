@@ -45,12 +45,13 @@ CC,CW,ROADS,JN,CP=net.build(lambda x,z:T((x,z)),dict(spurs=dict(UNC=(3.0,'L2',sp
 DIRT['UNC']=True; ROADM=ROADS.buffer(.5)
 # ---------- 房子：和两家院子撞上的往外挪，不压路，彼此不叠 ----------
 hs=[]; src=[]
-for i,(x,z,L,W0,a,rf,fl2) in enumerate(g.H):
-    x,z=T((x,z)); u=(i*7919%97)/97
-    if rf=='f': rf='f' if u<.45 else 'g'
+GONE=30                                  # 删掉过一栋，后面的编号照旧（屋顶是按编号挑的）
+for i,(x,z,L,W0,a,rf,fl2,*ex_) in enumerate(list(g.H)+g.H25):
+    x,z=T((x,z)); u=((i+(i>=GONE))*7919%97)/97
+    if rf=='f' and not ex_: rf='f' if u<.45 else 'g'
     # 大伯家院子正压着的那几间不要（那几间本来就是大伯家自己的房子）
     if abs(x-CORE[1][0])<CORE[1][2]/2-3 and abs(z-CORE[1][1])<CORE[1][3]/2-2.5: print('让给大伯家',i,g.H[i]); continue
-    hs.append([x,z,L,W0,yaw(a),rf,fl2]); src.append((x,z,i))
+    hs.append([x,z,L,W0,yaw(a)+(math.pi if len(ex_)>1 else 0),rf,fl2]+([1] if ex_ else [])); src.append((x,z,i))
 WAT=unary_union([Polygon([T(p) for p in w[1:]]).buffer(0) for w in g.W]); WB=WAT.buffer(1.6)
 PR=prep(ROADM)
 for it in range(260):
@@ -81,7 +82,7 @@ HERE=os.path.dirname(os.path.abspath(__file__)); AU=json.load(open(os.path.join(
 def follow(x,z,rad=20):
     n=min(((math.hypot(s[0]-x,s[1]-z),a[0]-s[0],a[1]-s[1]) for a,s in zip(hs[:NB],src)),default=(99,0,0)); return (x+n[1],z+n[2]) if n[0]<rad else (x,z)
 NB=len(hs); CZ0=unary_union([Polygon(corners(*C)) for C in CORE]).buffer(.4); nd=0
-for (x,z,L,W0,a,rf,fl2) in HX+AU['H']:
+for (x,z,L,W0,a,rf,fl2) in HX+g.S25+AU['H']:
     x,z=follow(*T((x,z))); big_=L*W0>45
     for t in range(60):
         A=corners(x,z,L,W0,yaw(a)); mv=0
@@ -109,6 +110,7 @@ for y in list(g.Y)+AU['Y']:
     near=[(math.hypot(s[0]-x,s[1]-z),a[0]-s[0],a[1]-s[1]) for a,s in zip(hs[:NB],src) if math.hypot(s[0]-x,s[1]-z)<16]
     if near: n0=min(near); x+=n0[1]; z+=n0[2]; P=Polygon(corners(x,z,L,W0,th))
     if P.intersection(CZ).area>.15*P.area: continue
+    if len(y)>6: yards.append([r1(x),r1(z),r1(L),r1(W0),round(th,3),wl,y[6]]); continue
     d=P.distance(ROADS); c,s_=math.cos(th),math.sin(th)
     loc=lambda q:((q[0]-x)*c-(q[1]-z)*s_, (q[0]-x)*s_+(q[1]-z)*c); wor=lambda a,b:(x+c*a+s_*b, z-s_*a+c*b)
     if .05<d<=12:
@@ -141,7 +143,7 @@ def dens(ps,st=16):
     out=[]
     for a,b in zip(ps,ps[1:]): k=max(1,int(math.dist(a,b)/st)); out+=[(a[0]+(b[0]-a[0])*i/k,a[1]+(b[1]-a[1])*i/k) for i in range(k)]
     return out+[ps[-1]]
-D['H']=[[r1(a[0]),r1(a[1]),r1(a[2]),r1(a[3]),round(a[4],3),a[5],a[6]] for a in hs]
+D['H']=[[r1(a[0]),r1(a[1]),r1(a[2]),r1(a[3]),round(a[4],3),*a[5:]] for a in hs]
 allr=[(n,CC[n],CW[n]) for n in NAMES+['UNC']]
 D['R']=[[r1(w)]+R3(thin(l,3)) for n,l,w in allr]+[[2.4]+R3(thin(d[0],3)) for d in drv]
 D['CR']=[i for i,(n,l,w) in enumerate(allr) if not DIRT[n]]                  # 哪几条是水泥路，剩下的是土路
@@ -154,7 +156,7 @@ D['K']=[[k[0]]+R3(thin(net.smooth([T(p) for p in k[1:]],2.6),4)) for k in g.K]
 D['BK']=R3([T(p) for p in g.BRK]); D['B']=[R3([T(p) for p in b]) for b in g.B]
 incore=lambda x,z,m:any(abs(x-c[0])<c[2]/2+m and abs(z-c[1])<c[3]/2+m for c in CORE)
 RB=prep(ROADS.buffer(.7)); HB=prep(HU.buffer(.5)); YB=prep(unary_union([Polygon(corners(*y[:5])) for y in yards]).buffer(-.6)); KB=prep(unary_union([LineString([p for p in k[1:]]).buffer(k[0]/2+.3) for k in D['K']]))
-tr=[[*T(t[:2]),t[2]] for t in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'trees10.json')))]
+tr=[[*T(t[:2]),t[2]] for t in g.T25+json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'trees10.json')))]
 bad=lambda t:incore(t[0],t[1],2.5) or any(q.contains(Point(t[0],t[1])) for q in(RB,HB,YB,KB)) or WB.contains(Point(t[0],t[1]))
 # 南边那块苗圃里一行一行的小树
 nur=Polygon([T(p) for p in g.F[[i for i,f in enumerate(g.F) if f[1]==(-196,268)][0]][1:]]).buffer(-3); mx=nur.bounds; rg=np.random.default_rng(3)
@@ -206,9 +208,9 @@ D['RE']=RE; D['RC']=[i for i,(nm,_) in enumerate([('MAIN',0),('MAIN',0),('NE2',0
 D['H2']=0; del D['H2']
 print('底板',D['P'],'房子',len(D['H']),'树',len(D['T']),'路面点',sum(len(r) for q in D['RP'] for r in q),'块',len(D['RP']),'院坝',len(yards))
 js='''  /* 村子的平面数据：照 2010 年 11 月的卫星图描的（src/tools/conv10.py 生成），已经换算成模型坐标（米，真实比例）
-   * H 房子 [x,z,长,宽,转角,屋顶,层数]  屋顶 g灰瓦 f平顶 b蓝铁皮 w白铁皮 r暗红 o橙瓦 e红瓦 s小棚 t褐瓦
+   * H 房子 [x,z,长,宽,转角,屋顶,层数(,1=水泥灰外墙)]  屋顶 g灰瓦 f平顶 b蓝铁皮 w白铁皮 r暗红 o橙瓦 e红瓦 s小棚 t褐瓦
    * R 路的中线 [宽,点…]  CR 哪几条是水泥路  RP 接好路口的整张路面 [[外圈,洞…]…]  RO 伸出底板的  MC 马路中线  GD 咱家大门口的土路  RE 图外面接出去的路 [宽,点…]
-   *  F 近处的田 [类型,点…]  X 大田 [类型,垄向,点…]  Y 水泥院坝 [x,z,长,宽,转角,有没有围墙,门开哪边]
+   *  F 近处的田 [类型,点…]  X 大田 [类型,垄向,点…]  Y 院坝 [x,z,长,宽,转角,有没有围墙(2=有墙、里面是泥地),门开哪边(9=不留门)]
    * K 田埂上的土路 [宽,点…]  T 树 [x,z,半径]  G 成片的树林  W 水塘 [w水 d深水 a长满浮萍,点…]  P 底板四角  P0 村子中心那块
    * S 灌木、竹丛 [x,z,半径]
    * BK 砖厂的红土场子  B 一块块码起来晾的砖坯 */

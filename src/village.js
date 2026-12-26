@@ -68,6 +68,7 @@
     // 画布变换：世界坐标 (x,z) → 像素
     const fit = (CV, Q) => { const o = Q[0], w1 = len2(Q[0], Q[1]), h1 = len2(Q[0], Q[3]), ux = (Q[1][0] - o[0]) / w1, uz = (Q[1][1] - o[1]) / w1, vx = (Q[3][0] - o[0]) / h1, vz = (Q[3][1] - o[1]) / h1, a = CV.px / w1, b = CV.px / h1; CV.m = [ux * a, vx * b, uz * a, vz * b, -(ux * o[0] + uz * o[1]) * a, -(vx * o[0] + vz * o[1]) * b]; CV.k = a; };
     fit(CIN, VIL.P0); fit(COUT, P4);
+    const WEEDP = []; // 荒草丛 [x, z, 半径, 0..1]，weeds.js 填；地面底色跟着斑驳
     const PAL = {
       spring: { r: "#a9765a", b: "#8f6f4e", g: "#7f9f4a", m: "#8a9a58", s: "#a08a62", y: "#c9c1ae", d: "#a8926c", row: 0.2, x: ["#84994f", "#c2b04a", "#78904a", "#8d7350", "#c9b850", "#8a9c58"] },
       summer: { r: "#a06f55", b: "#7d8a4a", g: "#6c8a42", m: "#728a4a", s: "#8d9452", y: "#cbc4b2", d: "#a08c68", row: 0.16, x: ["#6d8248", "#788a52", "#647a44", "#808c58", "#728650"] },
@@ -99,6 +100,10 @@
       { for (let i = 0; i < 260; i++) { const a = P4[0], u = r(), v = r(); c.globalAlpha = 0.04 + r() * 0.07; c.fillStyle = [p.b, p.g, p.d, "#3c3a20"][(r() * 4) | 0]; c.beginPath(); c.ellipse(a[0] + (P4[1][0] - a[0]) * u + (P4[3][0] - a[0]) * v, a[1] + (P4[1][1] - a[1]) * u + (P4[3][1] - a[1]) * v, 10 + r() * 46, 8 + r() * 26, r() * 3, 0, TAU); c.fill(); } }
       for (const f of VIL.X) field(f[0], f.slice(2), f[1]);
       field("r", VIL.BK, 0); { c.strokeStyle = p.r; path(VIL.BK); for (const [m, a] of [[7, 0.18], [4, 0.25], [2, 0.3]]) { c.globalAlpha = a; c.lineWidth = m; c.stroke(); } }
+      // 荒草丛底下颜色深、发乱；空地上一块块踩秃的土、枯草
+      { const r8 = rnd(2718), WG = { spring: ["#6f8f3c", "#86a04a", "#5f7a36"], summer: ["#4f6f30", "#5f7f3a", "#456428"], autumn: ["#8c7a40", "#7a6c3a", "#9a8048"], winter: ["#84704a", "#73623f", "#927d55"], snow: ["#cfd2d0", "#c4c4bc", "#d8dad8"] }[s], DG = s === "snow" ? ["#d2cfc8", "#c9c4ba"] : [p.d, p.b, "#8a7452", p.s];
+        for (const [x, z, R9, k] of WEEDP) { if (!near2(x, z, R9 + 4)) continue; const n = inner ? 16 : 5; for (let i = 0; i < n; i++) { const a = r8() * TAU, d = Math.sqrt(r8()) * R9 * 1.05, q9 = R9 * (0.22 + r8() * 0.4); c.globalAlpha = (0.12 + r8() * 0.2) * (inner ? 1 : 1.5); c.fillStyle = WG[(r8() * 3) | 0]; c.beginPath(); c.ellipse(x + Math.cos(a) * d, z + Math.sin(a) * d, q9, q9 * (0.5 + r8() * 0.5), r8() * 3, 0, TAU); c.fill(); } }
+        const Q = inner ? VIL.P0 : P4, N9 = inner ? (LOW ? 2600 : 5200) : 1500; for (let i = 0; i < N9; i++) { const u = r8(), v = r8(), x = Q[0][0] + (Q[1][0] - Q[0][0]) * u + (Q[3][0] - Q[0][0]) * v, z = Q[0][1] + (Q[1][1] - Q[0][1]) * u + (Q[3][1] - Q[0][1]) * v, q9 = inner ? 0.25 + r8() * r8() * 1.9 : 1 + r8() * 4; c.globalAlpha = 0.07 + r8() * 0.17; c.fillStyle = r8() < 0.45 ? DG[(r8() * DG.length) | 0] : WG[(r8() * 3) | 0]; c.beginPath(); c.ellipse(x, z, q9, q9 * (0.4 + r8() * 0.6), r8() * 3, 0, TAU); c.fill(); } }
       // 房前屋后踩出来的土
       c.fillStyle = c.strokeStyle = p.d;
       for (const [m, a] of [[9, 0.10], [6.5, 0.14], [4.2, 0.2], [2.2, 0.3]]) { c.globalAlpha = a; for (const h of HH) { path(cornersOf(h[0], h[1], h[2], h[3], h[4], m * 0.5)); c.lineWidth = m; c.fill(); c.stroke(); } }
@@ -206,7 +211,7 @@
     /* ---------- 水泥院坝：伸缩缝、水渍用着色器画，近看边是直的 ---------- */
     {
       const pos = [], uv = [], nor = [], idx = [];
-      VIL.Y.forEach((y, k) => { const c = cornersOf(y[0], y[1], y[2], y[3], y[4]), o = pos.length / 3, h = 0.028 + (k % 4) * 0.0008; c.forEach(([x, z]) => { pos.push(x, h, z); nor.push(0, 1, 0); }); uv.push(0, 0, y[2], 0, y[2], y[3], 0, y[3]); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); });
+      VIL.Y.forEach((y, k) => { if (y[5] === 2) return; const c = cornersOf(y[0], y[1], y[2], y[3], y[4]), o = pos.length / 3, h = 0.028 + (k % 4) * 0.0008; c.forEach(([x, z]) => { pos.push(x, h, z); nor.push(0, 1, 0); }); uv.push(0, 0, y[2], 0, y[2], y[3], 0, y[3]); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); });
       const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setIndex(idx);
       const m = P(0xcdc4b0, { side: 2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 });
       m.onBeforeCompile = (sh) => {
@@ -279,14 +284,15 @@
     const WIN = WinB(), GLOW = WinB(), rl = rnd(7070), OFF4 = [9, 99, 0, 99], CHIM = [], DOORS = [];
     const TILE = { g: [0x5d6164, 0x686a6b, 0x6f6c67], t: [0x6d4c3e, 0x614839], o: [0x96583f, 0x8c5140], e: [0x8c463a, 0x84453c], r: [0x5a2b2b, 0x61302f], b: [0x5b74a0, 0x7488b0], w: [0xdfe4e6, 0xe8ebec], s: [0x6b625a, 0x5f5a55] };
     function vhouse(K, h, r, near, lite) {
-      const [px, pz, L, W, yaw, st0, fl] = h, M = new ft().makeRotationY(yaw).setPosition(px, 0, pz);
-      const tiny = L * W < 34, lived = !tiny && st0 !== "s" && st0 !== "w" && !(st0 === "b" && fl !== 2) && rl() < 0.92, thr = 0.3 + rl() * 0.5, offT = 20.2 + 2.6 * Math.pow(rl(), 0.75), mor = rl() < 0.42 ? 4.9 + rl() * 1.2 : 99, kd = rl() < 0.58 ? 0 : 1, tv = rl() < 0.5;
+      const [px, pz, L, W, yaw, st0, fl, cem] = h, M = new ft().makeRotationY(yaw).setPosition(px, 0, pz);
+      const tiny = L * W < 34, lived = !tiny && st0 !== "s" && st0 !== "w" && !(st0 === "b" && fl < 2) && rl() < 0.92, thr = 0.3 + rl() * 0.5, offT = 20.2 + 2.6 * Math.pow(rl(), 0.75), mor = rl() < 0.42 ? 4.9 + rl() * 1.2 : 99, kd = rl() < 0.58 ? 0 : 1, tv = rl() < 0.5;
       const kit = tiny && L * W > 11 && rl() < 0.75 ? [0.22 + rl() * 0.3, 0, 18.7 + rl() * 1.1, rl() < 0.4 ? 5 + rl() * 0.8 : 99] : null; // 厨房：做饭时亮
-      const x = L / 2, z = W / 2, two = fl === 2, shed = st0 === "s", steel = st0 === "w" || (st0 === "b" && !two), flat = st0 === "f";
-      const H = two ? 6.3 : shed ? 2.15 + r() * 0.3 : tiny ? 2.45 : steel ? 3.1 : 3.3;
+      const x = L / 2, z = W / 2, two = fl > 1, shed = st0 === "s", steel = st0 === "w" || (st0 === "b" && !two), flat = st0 === "f";
+      const H = two ? fl * 3.1 + 0.1 : shed ? 2.15 + r() * 0.3 : tiny ? 2.45 : steel ? 3.1 : 3.3;
       const pick = (a) => hx(a[(r() * a.length) | 0]);
-      const wall = two ? pick([0xe2ddd0, 0xd9d4c8, 0xe6dbc8, 0xd3d6d2]) : shed || st0 === "t" || st0 === "o" ? pick([0x99604c, 0x8f5a48, 0xa36f5b, 0x9c6652]) : pick([0xd8d0c0, 0x99604c, 0xcfc8ba, 0xa36f5b]);
-      const side = two && r() < 0.5 ? hx(0xa86a52) : wall, trim = hx(0xc9c4b8), dark = hx(0x232a30), blue = hx(0x4d6f86), wood = hx(0x5a3a28), red = hx(0xa8281e), door = r() < 0.5 ? hx(0x7a2f26) : hx(0x5a4030);
+      const rf5 = r(), cement = cem || (two && rf5 < 0.62), CEM = [0xa9a69e, 0x9f9c95, 0xb3b0a7, 0x989690]; // 楼房多半是水泥抹面，灰的；有的正面贴白瓷砖
+      const wall = cement && (cem || rf5 < 0.4) ? pick(CEM) : two ? pick([0xe2ddd0, 0xd9d4c8, 0xe6dbc8, 0xd3d6d2]) : shed || st0 === "t" || st0 === "o" ? pick([0x99604c, 0x8f5a48, 0xa36f5b, 0x9c6652]) : pick([0xd8d0c0, 0x99604c, 0xcfc8ba, 0xa36f5b]);
+      const side = cement ? pick(CEM) : two && r() < 0.3 ? hx(0xa86a52) : wall, trim = hx(0xc9c4b8), dark = hx(0x232a30), blue = hx(0x4d6f86), wood = hx(0x5a3a28), red = hx(0xa8281e), door = r() < 0.5 ? hx(0x7a2f26) : hx(0x5a4030);
       K.box(M, -x, x, 0, H, -z, z, side); K.box(M, -x, x, 0, H, z, z + 0.04, wall);
       K.box(M, -x - 0.03, x + 0.03, px < -58 ? -0.7 : 0, 0.45, -z - 0.03, z + 0.07, hx(0x8f8a80));
       const n = shed ? Math.max(1, Math.round(L / 6)) : tiny && L < 7 ? 1 : Math.min(7, Math.max(3, Math.round(L / 3.5)) | 1), bw = L / n;
@@ -298,7 +304,7 @@
         if (near) { K.box(M, cx - 0.025, cx + 0.025, y, y + hh, ...a(0.05, 0.085), two ? hx(0xdfe2e2) : wood); K.box(M, cx - ww / 2, cx + ww / 2, y + hh * 0.66, y + hh * 0.66 + 0.04, ...a(0.05, 0.085), two ? hx(0xdfe2e2) : wood); }
         if (near || !(LOW || lite)) K.box(M, cx - ww / 2 - 0.14, cx + ww / 2 + 0.14, y - 0.16, y - 0.08, ...a(-0.02, 0.14), trim, true);
       };
-      for (let f = 0; f < (two ? 2 : 1); f++) for (let i = 0; i < n; i++) {
+      for (let f = 0; f < fl; f++) for (let i = 0; i < n; i++) {
         const cx = -x + bw * (i + 0.5), y = f * 3.1;
         if (shed) { K.box(M, cx - 0.45, cx + 0.45, 0.05, 1.85, z + 0.02, z + 0.07, door); continue; }
         if (steel) { K.box(M, cx - Math.min(1.5, bw * 0.4), cx + Math.min(1.5, bw * 0.4), 0.05, 2.5, z + 0.02, z + 0.07, i % 2 ? hx(0x8b949a) : hx(0x6f7a82)); continue; }
@@ -317,7 +323,7 @@
         if ((near || !(LOW || lite)) && i % 2 === 0) win(cx, y + 1.5, 0.9, 0.9, z, true);
       }
       if (tiny && kit && st0 !== "f") CHIM.push([px - Math.cos(yaw) * x * 0.5, H + 0.9, pz + Math.sin(yaw) * x * 0.5, 1]);
-      if (two) K.box(M, -x - 0.12, x + 0.12, 3.0, 3.16, -z - 0.05, z + 0.2, trim, true);
+      for (let f = 1; f < fl; f++) K.box(M, -x - 0.12, x + 0.12, f * 3.1 - 0.1, f * 3.1 + 0.06, -z - 0.05, z + 0.2, trim, true);
       if (flat) {
         const t = 0.12, p0 = H + 0.16, p1 = H + (two ? 0.75 : 0.5);
         K.box(M, -x - 0.25, x + 0.25, H, p0, -z - 0.25, z + 0.55, hx(0xb4b0a4), true);
@@ -371,8 +377,8 @@
       const put = (x0, z0, x1, z1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let i = 0; i < n; i++) { const a = [x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n], b = [x0 + ((x1 - x0) * (i + 1)) / n, z0 + ((z1 - z0) * (i + 1)) / n], wx = px + c * (a[0] + b[0]) / 2 + s * (a[1] + b[1]) / 2, wz = pz - s * (a[0] + b[0]) / 2 + c * (a[1] + b[1]) / 2; if (inHouse(wx, wz) || roadDist(wx, wz) < 0.8 || inCore(wx, wz, 0.5)) continue; const t = 0.12, X0 = Math.min(a[0], b[0]), X1 = Math.max(a[0], b[0]), Z0 = Math.min(a[1], b[1]), Z1 = Math.max(a[1], b[1]); K.box(M, X0 - t, X1 + t, 0, 1.9, Z0 - t, Z1 + t, brick); K.box(M, X0 - t - 0.05, X1 + t + 0.05, 1.9, 2, Z0 - t - 0.05, Z1 + t + 0.05, cap, true); SEGS.push([px + c * a[0] + s * a[1], pz - s * a[0] + c * a[1], px + c * b[0] + s * b[1], pz - s * b[0] + c * b[1]]); } };
       const a = L / 2, b = W / 2, sd = y[6] || 0; // 门开在哪边：0 正面 1 右 3 左（朝着路）
       const wall1 = (x0, z0, x1, z1, gate) => { if (!gate) return put(x0, z0, x1, z1); const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, m = l / 2; put(x0, z0, x0 + ux * (m - 1.7), z0 + uz * (m - 1.7)); put(x0 + ux * (m + 1.7), z0 + uz * (m + 1.7), x1, z1); };
-      wall1(-a, -b, -a, b, sd === 3); wall1(a, -b, a, b, sd === 1); wall1(-a, b, a, b, sd !== 1 && sd !== 3);
-      for (const g of [-1.7, 1.7]) { const gx = sd === 1 ? a : sd === 3 ? -a : g, gz = sd === 1 || sd === 3 ? g : b; K.box(M, gx - 0.25, gx + 0.25, 0, 2.5, gz - 0.25, gz + 0.25, brick); K.box(M, gx - 0.32, gx + 0.32, 2.5, 2.62, gz - 0.32, gz + 0.32, cap, true); const cs = [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]].map(([i, j]) => [px + c * (gx + i) + s * (gz + j), pz - s * (gx + i) + c * (gz + j)]); cs.forEach((p, i) => SEGS.push([...p, ...cs[(i + 1) % 4]])); }
+      wall1(-a, -b, -a, b, sd === 3); wall1(a, -b, a, b, sd === 1); if (sd !== 9) wall1(-a, b, a, b, sd !== 1 && sd !== 3);
+      if (sd !== 9) for (const g of [-1.7, 1.7]) { const gx = sd === 1 ? a : sd === 3 ? -a : g, gz = sd === 1 || sd === 3 ? g : b; K.box(M, gx - 0.25, gx + 0.25, 0, 2.5, gz - 0.25, gz + 0.25, brick); K.box(M, gx - 0.32, gx + 0.32, 2.5, 2.62, gz - 0.32, gz + 0.32, cap, true); const cs = [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]].map(([i, j]) => [px + c * (gx + i) + s * (gz + j), pz - s * (gx + i) + c * (gz + j)]); cs.forEach((p, i) => SEGS.push([...p, ...cs[(i + 1) % 4]])); }
     });
     for (const k in chunks) { const m = chunks[k].mesh(kitMat); m.receiveShadow = true; G.add(m); }
     { const m = SMALL.mesh(kitMat); m.castShadow = m.receiveShadow = true; G.add(m); }
@@ -564,6 +570,7 @@
     // 出了院子一直往前走，会越走越快，村子大
     let fwdT = 0;
     ticks.push((dt) => { const go = X.walk && !window.__room && (En.w || En.arrowup || En["pad-f"]) && !inCore(Le.position.x, Le.position.z, 6); fwdT = go ? fwdT + dt : 0; window.__boost = 1 + Math.min(1.8, Math.max(0, fwdT - 1.2) * 0.6); });
-    const YC = VIL.Y.map((y) => cornersOf(y[0], y[1], y[2], y[3], y[4], 0.15)), inYard = (x, z) => YC.some((c, i) => Math.abs(VIL.Y[i][0] - x) + Math.abs(VIL.Y[i][1] - z) < 90 && inPoly(x, z, c));
-    return { ALLR, PLV, CHIM, LTU, HC, HG, HILL, BANKS, WATER, PONDS, flatLeaf, fineLeaf, cornersOf, WU, len2, G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
+    const YC = VIL.Y.map((y) => cornersOf(y[0], y[1], y[2], y[3], y[4], 0.15)), inYard = (x, z) => YC.some((c, i) => VIL.Y[i][5] !== 2 && Math.abs(VIL.Y[i][0] - x) + Math.abs(VIL.Y[i][1] - z) < 90 && inPoly(x, z, c));
+    const fitTo = (px, Q) => { const CV = { px }; fit(CV, Q); return CV.m; };
+    return { fitTo, WEEDP, ALLR, PLV, CHIM, LTU, HC, HG, HILL, BANKS, WATER, PONDS, flatLeaf, fineLeaf, cornersOf, WU, len2, G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
   }

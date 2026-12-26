@@ -33,7 +33,7 @@
       sh.vertexShader = "varying vec3 kP, kN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nkP = (modelMatrix * vec4(position,1.0)).xyz; kN = normalize(mat3(modelMatrix) * normal);");
       sh.fragmentShader = `varying vec3 kP, kN; uniform float uSn, uWet;
         float kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float kn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kh(i),kh(i+vec2(1,0)),f.x),mix(kh(i+vec2(0,1)),kh(i+vec2(1,1)),f.x),f.y);}\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-        { float a = kP.x + kP.z, v = 1.0 - abs(kN.y);
+        { float v = 1.0 - abs(kN.y); vec2 kt2 = vec2(-kN.z, kN.x); float a = length(kt2) > 0.2 ? dot(kP.xz, normalize(kt2)) : kP.x + kP.z; // 顺着墙面量，斜着盖的房子砖也不变形
           diffuseColor.rgb *= 0.86 + 0.22 * kn(vec2(a * 0.7, kP.y * 0.8));
           diffuseColor.rgb *= 1.0 - v * 0.26 * smoothstep(0.55, 0.95, kn(vec2(a * 4.0, kP.y * 0.22)));
           diffuseColor.rgb *= 1.0 - v * 0.3 * (1.0 - smoothstep(0.0, 0.9, kP.y));
@@ -45,6 +45,7 @@
           diffuseColor.rgb *= 1.0 - uWet * (0.16 + 0.2 * smoothstep(0.1, 0.5, kN.y) + 0.12 * (1.0 - smoothstep(0.0, 1.2, kP.y)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), uSn * smoothstep(0.35, 0.6, kN.y)); }`);
     };
+    kitMat.userData.uSn = kitMat.userData.uSn || { value: 0 };
     onSeason.push((s) => kitMat.userData.uSn && (kitMat.userData.uSn.value = s === "snow" ? 1 : 0));
     const litGeo = Kit();
     // 一座房子：w 宽 d 深，正面朝 +z；two 两层平顶楼，否则瓦房
@@ -101,6 +102,7 @@
     { const a = st(31.75), old = [[-11, -1.2, -1.5, 8.5], [a + 1.5, a + 11, 0, 9], [a + 1.5, a + 10, 13, 25], [17, 29, 30.5, 38], [-6, 7, -21, -13], [13, 25, -21, -13], [31, 43, -21, -13]]; for (let i = yn.length - 1; i >= 0; i--) if (old.some((o) => o.every((v, k) => Math.abs(v - yn[i][k]) < 0.02))) yn.splice(i, 1); }
     const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, onSeason, rnd, hx });
     const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx });
+    buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat });
 
     /* ---------- 远处的树：换成一簇簇叶片 ---------- */
     {
@@ -186,7 +188,7 @@
         let x, z; const k = r();
         if (k < 0.18) { const s = r() < 0.5 ? -0.75 - r() * 0.5 : 33.7 + r() * 0.6; x = s; z = r() * 29; } else if (k < 0.28) { x = r() * 33; z = 28.8 + r() * 0.7; } else if (k < 0.45) { x = -120 + r() * 240; z = r() < 0.5 ? -4.9 + r() * 1.1 : -10.5 - r() * 1.2; } else if (k < 0.7) { x = -62 + r() * 130; z = -30 + r() * 110; } else { const o = wild[(r() * wild.length) | 0]; x = o.x0 + r() * (o.x1 - o.x0); z = o.z0 + r() * (o.z1 - o.z0); if (!VG.inPoly(x, z, o.ps)) continue; }
         if (solid.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) || VG.inHouse(x, z) || VG.roadDist(x, z) < 0.25 || VG.inYard(x, z) || VG.inPoly(x, z, VIL.GD)) continue;
-        if (k >= 0.45 && k < 0.7 && (VIL.Y.some((y) => Math.hypot(y[0] - x, y[1] - z) < y[2] * 0.6) || plots.some((ps) => ps.some((b) => VG.inPoly(x, z, b.ps))))) continue;
+        if (k >= 0.45 && k < 0.7 && (VIL.Y.some((y) => y[5] !== 2 && Math.hypot(y[0] - x, y[1] - z) < y[2] * 0.6) || plots.some((ps) => ps.some((b) => VG.inPoly(x, z, b.ps))))) continue;
         gp.push([x, z, 0.16 + r() * r() * 0.42]); i++;
       }
       const grass = mkInst(gp, 1.1);
@@ -446,6 +448,8 @@
       if (k >= 1) GO = null;
     });
 
+    // 院子里的雪人：谁走到跟前都从旁边绕过去，不从身上穿
+    ticks.push(() => { const o = q.snowman; if (!o || !o.visible) return; for (const id of ["man", "woman", "boy", "girl", "dahuang"]) { const g = q[id]; if (!g || !g.visible) continue; const dx = g.position.x - 12.4, dz = g.position.z - 12.3, d = Math.hypot(dx, dz); if (d < 0.74) { const k = 0.74 / Math.max(d, 0.02); g.position.x = 12.4 + (d < 0.02 ? 0.74 : dx * k); g.position.z = 12.3 + dz * k; } } });
     // 家里人进出正屋：走到跟前门就开，过去了再关上
     ticks.push(() => {
       for (const d of tr) {
