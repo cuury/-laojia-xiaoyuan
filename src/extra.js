@@ -31,18 +31,19 @@
     const FAR = new nt();
     FAR.name = "farScenery";
     Ae.add(FAR);
-    const CX = 16, CZ = 24; // 远景圆心（两家院子中间）
+    const CX = -8, CZ = 37; // 村子中间
+    const HX = 3, HZ = 260, RP = 880; // 远山、地平线的圆心，和底板外接圆半径
     const EX = { x0: -46, x1: 57, z0: -16, z1: 69 }; // 已经建模的范围，远景不进来
-    const inCore = (x, z, m = 0) => x > EX.x0 - m && x < EX.x1 + m && z > EX.z0 - m && z < EX.z1 + m;
+    const inCore = (x, z, m = 0) => VIL.inside(x, z, -m); // 村子的范围：里面照卫星图另做（village.js）
     const ROADZ0 = -12.5, ROADZ1 = -3.5;
     const R = rnd(20101);
 
     // 远处地面圆盘（接在原来 240m 地面外面，免得鸟瞰时看到地面的边）
     {
-      const g = new Va(110, 330, 64);
+      const g = new Va(1120, 1320, 72);
       g.rotateX(-Math.PI / 2);
       const m = new B(g, P(0x8f8a6e, { roughness: 1 }));
-      m.position.set(CX, -0.05, CZ);
+      m.position.set(HX, -0.05, HZ);
       m.userData.farGround = 1;
       FAR.add(m);
     }
@@ -75,19 +76,19 @@
     const fieldMats = [0, 1, 2, 3].map((k) => P(0xffffff, { map: k === 1 ? speckTex : rowsTex, roughness: 1 }));
     {
       const geos = [[], [], [], []];
-      for (let x = -150; x < 185; x += 0) {
-        const w = 14 + R() * 16;
-        for (let z = -140; z < 190; z += 0) {
-          const d = 9 + R() * 12;
+      for (let x = -1080; x < 1090; x += 0) { // 底板外面、往远山去的大田；里面的照卫星图做在 village.js 里
+        const w = 60 + R() * 70;
+        for (let z = -820; z < 1340; z += 0) {
+          const d = 36 + R() * 50;
           const cx = x + w / 2, cz = z + d / 2;
-          const far = Math.hypot(cx - CX, cz - CZ);
-          if (far < 190 && !inCore(cx, cz, Math.max(w, d) / 2 + 2) && !(cz + d / 2 > ROADZ0 && cz - d / 2 < ROADZ1)) {
+          const far = Math.hypot(cx - HX, cz - HZ);
+          if (far < 1040 && !inCore(cx, cz, Math.hypot(w, d) / 2 + 1) && !(cz + d / 2 > ROADZ0 && cz - d / 2 < ROADZ1)) {
             const g = new jt(w - 1.1, d - 1.1);
             g.rotateX(-Math.PI / 2);
             const rot = R() < 0.5;
             if (rot) { const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) { const u = uv.getX(i); uv.setX(i, uv.getY(i)); uv.setY(i, u); } }
             const uv = g.attributes.uv;
-            const sx = (rot ? d : w) / 8, sy = (rot ? w : d) / 8;
+            const sx = (rot ? d : w) / 24, sy = (rot ? w : d) / 24;
             for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * sx, uv.getY(i) * sy);
             g.translate(cx, 0.015 + R() * 0.01, cz);
             const r = R();
@@ -109,7 +110,7 @@
       const C = {
         spring: [[0x93a862, rowsTex], [0xf2ead0, speckTex], [0x7f9558, rowsTex], [0x9c8566, rowsTex]],
         summer: [[0x71894a, rowsTex], [0x7c9150, rowsTex], [0x869858, rowsTex], [0x8d8f5c, rowsTex]],
-        autumn: [[0xc9a54a, rowsTex], [0xa78a56, rowsTex], [0x7d9440, rowsTex], [0x9a7f5c, rowsTex]],
+        autumn: [[0xa08a56, rowsTex], [0x92764f, rowsTex], [0x7d7f4c, rowsTex], [0x8d7350, rowsTex]],
         winter: [[0x7f9a52, rowsTex], [0x8d8f5a, rowsTex], [0x6f8a46, rowsTex], [0x8c7a60, rowsTex]],
         snow: [[0xeef0f2, rowsTex], [0xe8ebee, rowsTex], [0xe2e6ea, rowsTex], [0xeceef0, rowsTex]],
       }[s] || [];
@@ -122,10 +123,7 @@
     const houseSpots = [];
     const lits = []; // 晚上亮灯的窗
     {
-      const clusters = [
-        [-85, -32, 7], [-30, -42, 5], [22, -44, 6], [78, -36, 6], [112, 8, 5], [96, 52, 6],
-        [104, 104, 5], [40, 112, 6], [-24, 110, 5], [-86, 96, 6], [-102, 40, 5], [-70, 6, 4],
-      ];
+      const clusters = []; // 房子都照卫星图做在 village.js 里
       const gW = [], gB = [], gR = [], gF = [], gWinD = [], gWinL = [];
       const prismZ = (w, d, h) => {
         const s = new Lo([new oe(-d / 2, 0), new oe(d / 2, 0), new oe(0, h)]);
@@ -134,9 +132,9 @@
         return g.toNonIndexed();
       };
       for (const [cx, cz, n] of clusters) {
-        if (LOW && n < 6) continue;
+        if (LOW && n < 7) continue;
         for (let i = 0; i < n; i++) {
-          const x = cx + (R() - 0.5) * 34, z = cz + (R() - 0.5) * 26;
+          const x = cx + (R() - 0.5) * 70, z = cz + (R() - 0.5) * 54;
           if (inCore(x, z, 8)) continue;
           const yaw = (R() < 0.8 ? 0 : Math.PI / 2) + (R() - 0.5) * 0.12;
           const two = R() < 0.4;
@@ -227,8 +225,8 @@
     {
       const pts = [];
       // 公路两边的杨树
-      for (let x = -170; x < 200; x += 6 + R() * 2) {
-        if (x > -26 && x < 52) continue;
+      for (let x = -1150; x < 1150; x += 9 + R() * 4) {
+        if (inCore(x, -7.7, 4)) continue;
         pts.push([x, -3.2 + (R() - 0.5), 0]);
         pts.push([x + 2, -12.6 + (R() - 0.5), 0]);
       }
@@ -242,8 +240,8 @@
       }
       // 田埂上零星的树和小树林
       for (let i = 0; i < (LOW ? 60 : 140); i++) {
-        const a = R() * 6.28, r = 75 + R() * 110;
-        const x = CX + Math.cos(a) * r, z = CZ + Math.sin(a) * r;
+        const a = R() * 6.28, r = 760 + R() * 300;
+        const x = HX + Math.cos(a) * r, z = HZ + Math.sin(a) * r;
         if (inCore(x, z, 4)) continue;
         const grove = R() < 0.3 ? 5 : 1;
         for (let k = 0; k < grove; k++) pts.push([x + (R() - 0.5) * 12, z + (R() - 0.5) * 12, R() < 0.2 ? 2 : 1]);
@@ -304,7 +302,7 @@
           const a = (i / seg) * Math.PI * 2;
           let h = 0; for (const [ph, f, s] of amp) h += Math.sin(a * f + ph) * s;
           h = hMin + (hMax - hMin) * clamp01(0.5 + h / 3.5);
-          const x = CX + Math.cos(a) * radius, z = CZ + Math.sin(a) * radius;
+          const x = HX + Math.cos(a) * radius, z = HZ + Math.sin(a) * radius;
           pos.push(x, -2, z, x + Math.cos(a) * 30, h, z + Math.sin(a) * 30);
           if (i < seg) { const b = i * 2; idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2); }
         }
@@ -313,22 +311,22 @@
         m.userData.mix = mix; m.frustumCulled = false;
         FAR.add(m); hills.push(m);
       };
-      mk(215, 3, 16, 7, 0.5);
-      mk(178, 1, 8, 13, 0.32);
+      mk(1320, 14, 84, 7, 0.5);
+      mk(1130, 5, 40, 13, 0.32);
     }
 
     // 公路往两头延伸 + 电线杆
     {
       const road = P(Si.road);
-      for (const [a, b] of [[-260, -20], [52, 290]]) {
+      for (const [a, b] of []) {
         const g = new jt(b - a, 4.2); g.rotateX(-Math.PI / 2); g.translate((a + b) / 2, 0.03, -7.7);
         FAR.add(new B(g, road));
       }
       const poles = [], wires = [];
       let prev = null;
-      for (let x = -150; x <= 190; x += 38) {
+      for (let x = -420; x <= 420; x += 38) {
         const z = -11.4;
-        if (x > -30 && x < 60) { prev = null; continue; }
+        if (inCore(x, z, 3)) { prev = null; continue; }
         const g = new ce(0.1, 0.14, 8, 5).translate(x, 4, z).toNonIndexed();
         const arm = new xe(0.12, 0.12, 1.8).translate(x, 7.6, z).toNonIndexed();
         poles.push(g, arm);
@@ -341,7 +339,7 @@
         }
         prev = x;
       }
-      FAR.add(new B($l(poles), P(0x4d4136)));
+      if (poles.length) FAR.add(new B($l(poles), P(0x4d4136)));
       const wg = new gt(); wg.setAttribute("position", new Qe(wires, 3));
       FAR.add(new xr(wg, new Ns({ color: 0x2a2a2a, transparent: true, opacity: 0.55 })));
     }
@@ -354,7 +352,7 @@
       c.fillStyle = g; c.fillRect(0, 0, s, s);
     }, 64);
     const smoke = (() => {
-      const src = houseSpots.filter((h) => h.chim).slice(0, LOW ? 6 : 14);
+      const src = VIL.H.filter((h) => "gto".includes(h[5])).filter((h, i) => i % 3 === 0).slice(0, LOW ? 7 : 16).map((h) => ({ x: h[0], z: h[1], w: h[2], yaw: h[4], h: h[6] === 2 ? 10 : 5.5 }));
       const per = 9, n = src.length * per;
       const pos = new Float32Array(n * 3), size = new Float32Array(n), alpha = new Float32Array(n);
       const g = new gt();
@@ -370,7 +368,7 @@
       const pts = new _r(g, mat); pts.frustumCulled = false; FAR.add(pts);
       const parts = [];
       src.forEach((h, si) => {
-        const off = new w(h.w * 0.3, 0, 0).applyAxisAngle(new w(0, 1, 0), h.yaw);
+        const off = new w(h.w * 0.29, 0, 0).applyAxisAngle(new w(0, 1, 0), h.yaw);
         for (let k = 0; k < per; k++) parts.push({ x: h.x + off.x, z: h.z + off.z, y0: h.h + 0.4, t: k / per, on: R() < 0.8, si });
       });
       return { g, pos, size, alpha, parts, mat };
@@ -1009,7 +1007,7 @@
       else if (fps > 55) { AQ.bad = 0; if (++AQ.good >= 3 && AQ.level < AQ.max) { AQ.level++; AQ.good = 0; applyQuality(); } }
       else { AQ.good = 0; AQ.bad = 0; }
     }
-    window.__env = { trees, clumpGeo, leafTex, swayLeaves, hills, lits, houseSpots, FAR, U, X, puddles, get bd() { return [solidParts, ghostParts]; }, noBd() { solidParts.concat(ghostParts).forEach((o) => o.parent && o.parent.remove(o)); solidParts = []; ghostParts = []; } };
+    window.__env = { stars, moon, trees, clumpGeo, leafTex, swayLeaves, hills, lits, houseSpots, FAR, U, X, puddles, get bd() { return [solidParts, ghostParts]; }, noBd() { solidParts.concat(ghostParts).forEach((o) => o.parent && o.parent.remove(o)); solidParts = []; ghostParts = []; } };
     window.__setQuality = (l) => { AQ.level = l; applyQuality(); };
 
     // 调试用（控制台里可以用）

@@ -29919,12 +29919,12 @@ diffuseColor.rgb *= mix(` +
   var Sh = (n, e) => {
     if (window.__room) return Ub(n, e);
     let t = 0.3;
-    return n < -38 || n > 50 || e < -14 || e > 63
+    return !VIL.inside(n, e, 3)
       ? !0
       : yn.some((i) => !i.off && n > i[0] - t && n < i[1] + t && e > i[2] - t && e < i[3] + t);
   };
   function GM(n) {
-    let e = (En.shift ? 6 : 3) * n,
+    let e = (En.shift ? 6 : 3) * (window.__boost || 1) * n,
       t = 0,
       i = 0;
     ((En.w || En.arrowup || En["pad-f"]) && (t += 1),

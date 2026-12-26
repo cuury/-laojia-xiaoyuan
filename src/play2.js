@@ -323,6 +323,7 @@
       if (DOG.follow && !window.__room) {
         const f = fwd(), side = V3(Math.cos(vi), 0, -Math.sin(vi));
         const tgt = Le.position.clone().setY(0).addScaledVector(f, -0.6).addScaledVector(side, -0.9);
+        tgt.x = Math.max(-42, Math.min(54, tgt.x)); tgt.z = Math.max(-16, Math.min(wt.z0 + wt.nz * wt.cs - 2, tgt.z)); // 狗只跟到两家院子附近
         const d = Math.hypot(tgt.x - g.position.x, tgt.z - g.position.z);
         if (d > 0.7) {
           DOG.pathT -= dt;

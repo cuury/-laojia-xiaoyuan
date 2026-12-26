@@ -11,9 +11,9 @@
     /* ---------- 彩色盒子拼装（一座房子 = 一堆盒子，全村合成一张网格） ---------- */
     function Kit() {
       const pos = [], nor = [], col = [], idx = [];
-      const face = (M, pts, c) => {
+      const face = (M, pts, c, nn) => { // nn：指定法线（屋檐底下按朝外算光，不然一团黑）
         const o = pos.length / 3, v = pts.map((p) => new w(...p).applyMatrix4(M));
-        const n = v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize();
+        const n = nn ? new w(...nn).transformDirection(M) : v[1].clone().sub(v[0]).cross(v[2].clone().sub(v[0])).normalize();
         v.forEach((p) => { pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); col.push(...c); });
         for (let i = 1; i < pts.length - 1; i++) idx.push(o, o + i, o + i + 1);
       };
@@ -38,7 +38,7 @@
           diffuseColor.rgb *= 1.0 - v * 0.26 * smoothstep(0.55, 0.95, kn(vec2(a * 4.0, kP.y * 0.22)));
           diffuseColor.rgb *= 1.0 - v * 0.3 * (1.0 - smoothstep(0.0, 0.9, kP.y));
           if (kN.y > 0.3 && kN.y < 0.99 && uSn < 0.5) diffuseColor.rgb *= 0.86 + 0.2 * step(0.5, fract(a * 2.2 + kP.y * 0.0));
-          if (diffuseColor.r > diffuseColor.b * 2.2 && v > 0.8) { // 砖墙：砖缝
+          if (vColor.r > 0.2 && vColor.g > vColor.r * 0.25 && vColor.r > vColor.b * 2.2 && v > 0.8) { // 砖墙：砖缝（红门、对联、木窗不算）
             float row = floor(kP.y / 0.085); vec2 bq = vec2(a / 0.26 + 0.5 * mod(row, 2.0), kP.y / 0.085); vec2 bf = abs(fract(bq) - 0.5);
             float fw = fwidth(bq.y) + fwidth(bq.x); float ln2 = max(smoothstep(0.40, 0.46, bf.y), smoothstep(0.455, 0.48, bf.x)) * (1.0 - smoothstep(0.25, 1.0, fw));
             diffuseColor.rgb *= 1.02 + 0.26 * kh(floor(bq)) * (1.0 - smoothstep(0.4, 1.4, fw)) + 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.33), ln2 * 0.6); }
@@ -95,42 +95,10 @@
         K.box(M, x * 0.55, x * 0.55 + 0.5, h, ry + 0.9, -0.9, -0.45, hx(0x9c5a44));
       }
     }
-    // 远处的村子：按原来的位置重新盖
-    {
-      const K = Kit(), r = rnd(777);
-      const old = E.FAR.children.filter((c) => c.isMesh && !c.isInstancedMesh && (c.userData.roof || [0xe9e6de, 0xa8604a, 0xd8d5cd, 0x2e3236].includes(c.material.color && c.material.color.getHex())));
-      old.forEach((c) => E.FAR.remove(c));
-      for (const s of E.houseSpots) house(K, new ft().makeRotationY(s.yaw).setPosition(s.x, 0, s.z), s.w, s.d, s.h > 6, r, false);
-      E.FAR.add(K.mesh(kitMat));
-    }
-    // 紧挨着的几户邻居：一户一张网格，挡住视线时变半透明
-    const NEAR = [];
-    {
-      const S = 31.75 + 0; const at = [[-11, -1.2, -1.5, 8.5, 1, 1], [st(31.75) + 1.5, st(31.75) + 11, 0, 9, 1, -1], [st(31.75) + 1.5, st(31.75) + 10, 13, 25, 0, -1], [17, 29, 30.5, 38, 1, 0], [-6, 7, -21, -13, 0, 0], [13, 25, -21, -13, 1, 0]];
-      E.noBd(); [...Bd.children].forEach((c) => Bd.remove(c));
-      const r = rnd(4321);
-      for (const [x0, x1, z0, z1, two, ns] of at) {
-        const K = Kit(), W = x1 - x0, D = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-        // ns: 0 门朝南（马路北边那两户朝南就是朝马路）；东西两边的邻居也都朝南
-        house(K, new ft().setPosition(cx, 0, cz), W, D, !!two, r, true);
-        const m = K.mesh(kitMat); m.castShadow = m.receiveShadow = true; Bd.add(m);
-        const gm = new B(m.geometry, new Gt({ vertexColors: true, transparent: true, opacity: 0.22, depthWrite: false })); gm.visible = false; Bd.add(gm);
-        yn.push(Object.assign([x0, x1, z0, z1], { id: undefined })); // 邻居的房子不能走穿
-        NEAR.push({ m, gm, box: new Zt(new w(x0 - 0.5, 0, z0 - 0.5), new w(x1 + 0.5, two ? 7.2 : 5.2, z1 + 0.5)) });
-      }
-      const lm = litGeo.mesh(new Gt({ color: 0x55626c, emissive: 0xffc46b, emissiveIntensity: 0, roughness: 0.4 }));
-      lm.userData.lit = 1; Bd.parent.add(lm); E.lits.push(lm.material);
-      const ray = new zo(), hit = new w();
-      ticks.push(() => {
-        lm.visible = !X.dio;
-        if (X.dio) return;
-        for (const n of NEAR) {
-          let g = false;
-          if (!X.walk && !X.show) { ray.ray.origin.copy(Le.position); ray.ray.direction.copy(Rt.target).sub(Le.position); const L = ray.ray.direction.length(); ray.ray.direction.normalize(); const p = ray.ray.intersectBox(n.box, hit); g = n.box.containsPoint(Le.position) || (!!p && p.distanceTo(Le.position) < L - 1); }
-          n.m.visible = !g; n.gm.visible = g;
-        }
-      });
-    }
+    // 村子：照卫星图盖（village.js）
+    E.noBd(); [...Bd.children].forEach((c) => Bd.remove(c));
+    { const a = st(31.75), old = [[-11, -1.2, -1.5, 8.5], [a + 1.5, a + 11, 0, 9], [a + 1.5, a + 10, 13, 25], [17, 29, 30.5, 38], [-6, 7, -21, -13], [13, 25, -21, -13], [31, 43, -21, -13]]; for (let i = yn.length - 1; i >= 0; i--) if (old.some((o) => o.every((v, k) => Math.abs(v - yn[i][k]) < 0.02))) yn.splice(i, 1); }
+    const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, onSeason, rnd, hx });
 
     /* ---------- 远处的树：换成一簇簇叶片 ---------- */
     {
@@ -158,6 +126,7 @@
           #endif`)
           .replace("#include <color_fragment>", `#include <color_fragment>
           { vec2 p = gP.xz; float n1 = fb(p * 0.33), n2 = fb(p * 2.7), n3 = gn(p * 38.0);
+            { float dd = smoothstep(70.0, 330.0, length(vViewPosition)); n1 = mix(n1, 0.5 + 0.5 * (gn(p * 0.035) - 0.5), dd); n2 = mix(n2, 0.5, dd); }
             float fade = 1.0 - smoothstep(6.0, 22.0, length(vViewPosition));
             diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * n1, 1.0 - 0.6 * uSnG);
             diffuseColor.rgb *= 0.93 + 0.14 * n2; diffuseColor.rgb *= 1.0 + (n3 - 0.5) * 0.16 * fade;
@@ -174,15 +143,9 @@
     const FIELDS = new nt(); Ae.add(FIELDS);
     {
       const r = rnd(909);
-      const BLOCK = [[-3, -3.2, 36, 30.5], [-13, -4, 0.2, 10.5], [st(31.75), -2.5, st(31.75) + 13, 27], [15, 29, 31, 40], [-8, -23, 28, -11], [-41, 30, 6.5, 64], [-69, 11, -47, 28], [-400, -11.6, 400, -4.2], [-2.5, -6, 7, 1], [-2.2, 28, 3, 40]];
-      const free = (x0, z0, x1, z1) => !BLOCK.some((b) => x1 > b[0] && x0 < b[2] && z1 > b[1] && z0 < b[3]) && !E.houseSpots.some((h) => Math.abs(h.x - (x0 + x1) / 2) < h.w / 2 + (x1 - x0) / 2 + 2 && Math.abs(h.z - (z0 + z1) / 2) < h.d / 2 + (z1 - z0) / 2 + 2);
-      const plots = [[], []];
-      const tryAdd = (x0, z0, x1, z1) => { if (free(x0, z0, x1, z1)) plots[r() < 0.62 ? 0 : 1].push([x0, z0, x1, z1]); else if (x1 - x0 > 5 || z1 - z0 > 5) { const X2 = (x0 + x1) / 2, Z2 = (z0 + z1) / 2; if (x1 - x0 > z1 - z0) { tryAdd(x0, z0, X2 - 0.3, z1); tryAdd(X2 + 0.3, z0, x1, z1); } else { tryAdd(x0, z0, x1, Z2 - 0.3); tryAdd(x0, Z2 + 0.3, x1, z1); } } };
-      for (let x = -46; x < 57; ) { const W = 10 + r() * 9; for (let z = -17; z < 72; ) { const D = 8 + r() * 8; tryAdd(x, z, Math.min(57, x + W - 1), Math.min(72, z + D - 1)); z += D; } x += W; }
-      const soil = plots.map((ps, k) => {
-        const gs = ps.map(([a, b, c, d]) => { const g = new jt(c - a, d - b); g.rotateX(-Math.PI / 2); const uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * (c - a) / 8, uv.getY(i) * (d - b) / 8); g.translate((a + c) / 2, 0.012, (b + d) / 2); return g; });
-        const m = new B($l(gs), P(0xffffff, { map: E.FAR.children[1].material.map, roughness: 1, polygonOffset: true, polygonOffsetFactor: -1 })); m.receiveShadow = true; FIELDS.add(m); return m;
-      });
+      // 田按卫星图上的位置：麦田/菜地种 0 号，翻过的地一半种 0 号一半种 1 号，荒地长草
+      const plots = [[], []], wild = []; let bk = 0;
+      for (const f of VIL.F) { const ps = f.slice(1), o = { ps, x0: Math.min(...ps.map((p) => p[0])), x1: Math.max(...ps.map((p) => p[0])), z0: Math.min(...ps.map((p) => p[1])), z1: Math.max(...ps.map((p) => p[1])) }; f[0] === "g" ? plots[0].push(o) : f[0] === "b" ? plots[bk++ % 2].push(o) : f[0] === "m" && wild.push(o); }
       // 庄稼：两片十字交叉的画片，一垄一垄种
       const tex = {};
       const draw = (f) => { const t = Dt((c, s) => { c.clearRect(0, 0, s, s); f(c, s, rnd(12)); }, 128); t.wrapS = t.wrapT = 1001; return t; };
@@ -205,15 +168,23 @@
         im.frustumCulled = false; im.receiveShadow = true; im.userData.uH = uH; FIELDS.add(im); return im;
       };
       const step = LOW ? 1.05 : 0.62, row = LOW ? 1.0 : 0.72;
-      const crops = plots.map((ps, k) => { const pts = []; for (const [a, b, c, d] of ps) { const far = Math.hypot((a + c) / 2 - 5, (b + d) / 2 - 25); const q5 = far > 45 ? 1.5 : 1; for (let z = b + 0.4; z < d - 0.2; z += row * q5) for (let x = a + 0.4; x < c - 0.2; x += step * q5) pts.push([x + (r() - 0.5) * 0.25, z + (r() - 0.5) * 0.12, 0.85 + r() * 0.35]); } return mkInst(pts, k ? 0.95 : 0.8); });
+      const crops = plots.map((ps, k) => {
+        const pts = [];
+        for (const o of ps) { // 顺着最长的边一垄一垄种
+          let best = 0, an = 0; o.ps.forEach((a, i) => { const b = o.ps[(i + 1) % o.ps.length], L = Math.hypot(b[0] - a[0], b[1] - a[1]); if (L > best) { best = L; an = Math.atan2(b[1] - a[1], b[0] - a[0]); } });
+          const cx = (o.x0 + o.x1) / 2, cz = (o.z0 + o.z1) / 2, D = Math.hypot(o.x1 - o.x0, o.z1 - o.z0) / 2, c = Math.cos(an), s2 = Math.sin(an), q5 = LOW ? 2 : 1.55;
+          for (let v = -D; v < D; v += row * q5) for (let u = -D; u < D; u += step * q5) { const a = u + (r() - 0.5) * 0.3, b = v + (r() - 0.5) * 0.16, x = cx + c * a - s2 * b, z = cz + s2 * a + c * b; if (VG.inPoly(x, z, o.ps) && !VG.inHouse(x, z) && !VG.inCore(x, z, 0.5) && VG.roadDist(x, z) > 0.7) pts.push([x, z, (k ? 0.95 : 1) * (0.85 + r() * 0.3) * 1.15]); }
+        }
+        return mkInst(pts, k ? 0.95 : 1.25);
+      });
       // 野草：墙根、路边、田埂
       const gp = [], NG = LOW ? 900 : 2600;
-      const solid = [[-0.4, -0.4, 33.4, 28.5], [-12, -2.5, -0.8, 9], [st(31.75) + 1, -0.5, st(31.75) + 11.5, 26], [16.5, 30, 29.5, 38.5], [-37, 34.5, 4, 62], [-400, -10.3, 400, -5.1], [-0.5, -5, 6.3, 0.5], [-7, -22, 8, -12.5], [12, -22, 26, -12.5]];
-      for (let i = 0, t = 0; i < NG && t < NG * 12; t++) {
+      const solid = [[-0.4, -0.4, 33.4, 28.5], [-37, 34.5, 4, 62], [-400, -10.3, 400, -5.1], [-0.5, -5, 6.3, 0.5]];
+      for (let i = 0, t = 0; i < NG && t < NG * 14; t++) {
         let x, z; const k = r();
-        if (k < 0.3) { const s = r() < 0.5 ? -0.75 - r() * 0.5 : 33.7 + r() * 0.6; x = s; z = r() * 29; } else if (k < 0.45) { x = r() * 33; z = 28.8 + r() * 0.7; } else if (k < 0.7) { x = -60 + r() * 130; z = r() < 0.5 ? -4.9 + r() * 1.1 : -10.5 - r() * 1.2; } else { x = -50 + r() * 108; z = -16 + r() * 88; }
-        if (solid.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3])) continue;
-        if (k >= 0.7 && plots.some((ps) => ps.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]))) continue;
+        if (k < 0.18) { const s = r() < 0.5 ? -0.75 - r() * 0.5 : 33.7 + r() * 0.6; x = s; z = r() * 29; } else if (k < 0.28) { x = r() * 33; z = 28.8 + r() * 0.7; } else if (k < 0.45) { x = -120 + r() * 240; z = r() < 0.5 ? -4.9 + r() * 1.1 : -10.5 - r() * 1.2; } else if (k < 0.7) { x = -62 + r() * 130; z = -30 + r() * 110; } else { const o = wild[(r() * wild.length) | 0]; x = o.x0 + r() * (o.x1 - o.x0); z = o.z0 + r() * (o.z1 - o.z0); if (!VG.inPoly(x, z, o.ps)) continue; }
+        if (solid.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) || VG.inHouse(x, z) || VG.roadDist(x, z) < 0.25) continue;
+        if (k >= 0.45 && k < 0.7 && (VIL.Y.some((y) => Math.hypot(y[0] - x, y[1] - z) < y[2] * 0.6) || plots.some((ps) => ps.some((b) => VG.inPoly(x, z, b.ps))))) continue;
         gp.push([x, z, 0.16 + r() * r() * 0.42]); i++;
       }
       const grass = mkInst(gp, 1.1);
@@ -226,10 +197,9 @@
           winter: [[0x93aa62, tex.wheat, 0.2, 0x857558], [0x8aa05a, tex.grass, 0.24, 0x857558], [0xb5a26c, 0.75]],
           snow: [[0x93aa72, tex.grass, 0.17, 0xe9ebee], [0xc9b58a, tex.stub, 0.2, 0xe9ebee], [0xcdbf98, 0.6]],
         }[s];
-        crops.forEach((c, k) => { c.material.color.setHex(S[k][0]); c.material.map = S[k][1]; c.userData.uH.value = S[k][2]; soil[k].material.color.setHex(S[k][3]); });
+        crops.forEach((c, k) => { c.material.color.setHex(S[k][0]); c.material.map = S[k][1]; c.userData.uH.value = S[k][2]; });
         grass.material.color.setHex(S[2][0]); grass.userData.uH.value = S[2][1];
       });
-      ticks.push(() => { FIELDS.visible = !X.dio; });
     }
 
     /* ---------- 绳子上晾的：换成衣服、裤子、床单的样子 ---------- */
@@ -306,7 +276,7 @@
       more.p.addEventListener("click", (e) => { if (/bShow|bEdit|bInfo/.test(e.target.id)) closeAll(); });
       const mem = $("bMem").parentNode, tell = $("bTell"), time = document.querySelector(".time");
       const small = innerWidth <= 700;
-      const order = [$("bWalk"), $("bOrbit"), $("bSeason"), $("bWeather"), $("bSnowman"), $("bSound"), mem, play.s, tell, more.s];
+      const order = [$("bWalk"), $("bOrbit"), $("bVil"), $("bSeason"), $("bWeather"), $("bSnowman"), $("bSound"), mem, play.s, tell, more.s];
       order.forEach((n) => n && bar.appendChild(n));
       if (time) small ? more.p.prepend(time) : bar.insertBefore(time, mem);
       const kb = $("bKid"); if (kb) kb.addEventListener("click", closeAll);
@@ -388,7 +358,8 @@
             }
           }
         };
-        WALL.H = OUT; for (const id in q) if (q[id] && q[id].visible && !skip.test(id)) { leafy = !/^(gate|garden|uncle)/.test(id); q[id].traverse(cut); }
+        WALL.H = OUT; for (const g of VG.SEGS) add(g[0], g[1], g[2], g[3]);
+        for (const id in q) if (q[id] && q[id].visible && !skip.test(id)) { leafy = !/^(gate|garden|uncle)/.test(id); q[id].traverse(cut); }
         // 屋里的床、桌、灶台另放一张表，进了屋才用
         WALL.H = IN; for (const id in q) if (id.startsWith("inside#") && q[id]) { const vis = q[id].visible; q[id].visible = true; q[id].traverse(cut); q[id].visible = vis; }
         WALL.H = OUT;
@@ -452,7 +423,11 @@
     FM = function (n, e) {
       if (!qt || e || Zo) return FM0(n, e);
       const g = Bg(n.x, n.z), P0 = Le.position; if (!g) return FM0(n, e);
-      const pts = wd(P0.x, P0.z, [g]), end = pts[pts.length - 1];
+      const inG = (x, z) => x > wt.x0 + 1 && x < wt.x0 + wt.nx * wt.cs - 1 && z > wt.z0 + 1 && z < wt.z0 + wt.nz * wt.cs - 1;
+      let pts;
+      if (inG(P0.x, P0.z) && inG(g[0], g[1])) pts = wd(P0.x, P0.z, [g]);
+      else { const L = Math.hypot(g[0] - P0.x, g[1] - P0.z), ux = (g[0] - P0.x) / L, uz = (g[1] - P0.z) / L; let d = 0; while (d + 0.2 < L && !Sh(P0.x + ux * (d + 0.2), P0.z + uz * (d + 0.2))) d += 0.2; if (d < 0.5) return true; pts = [[P0.x + ux * d, P0.z + uz * d]]; g[0] = pts[0][0]; g[1] = pts[0][1]; }
+      const end = pts[pts.length - 1];
       if (!end || Math.hypot(end[0] - g[0], end[1] - g[1]) > 0.6) return FM0(n, e); // 走不到的地方才直接过去
       const line = [[P0.x, P0.z], ...pts], cum = [0]; for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + Math.hypot(line[i][0] - line[i - 1][0], line[i][1] - line[i - 1][1]));
       GO = { line, cum, L: cum[cum.length - 1], t: 0, dur: Math.max(0.6, Math.min(6, cum[cum.length - 1] / 3.2)) };
@@ -486,8 +461,8 @@
     const hi2 = hi;
     hi = function (n) { hi2(n); onSeason.forEach((f) => { try { f(n); } catch (e) { console.warn(e); } }); };
     ticks.push(() => { if (X.dio && !X.walk && X.hour > 7.6 && X.hour < 16.8) Ae.background = vh; }); // 沙盘白天用素色背景，像摆在桌上
-    window.__dbg = { Dr, Rr, IM, free: Wr, hard: (x, z) => isWall(x, z), Sh: (x, z) => Sh(x, z), WALL, grid: wt, wd, yn, tr, door: (i) => Hb(tr[i]), get zo() { return Zo || GO; }, go: (x, z) => FM(new w(x, 0, z), false), get room() { return wi; } };
+    window.__dbg = { Dr, Rr, IM, free: Wr, hard: (x, z) => isWall(x, z), Sh: (x, z) => Sh(x, z), WALL, VG, grid: wt, wd, yn, tr, door: (i) => Hb(tr[i]), get zo() { return Zo || GO; }, go: (x, z) => FM(new w(x, 0, z), false), get room() { return wi; } };
     let err = 0; const prev = __extraTick;
     __extraTick = (dt) => { prev && prev(dt); for (const f of ticks) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };
-    bn.value = 9.6; bi(9.6); Ms("晴"); hi("autumn"); Ti && !qt && Fd();
+    bn.value = 9.6; bi(9.6); Ms("晴"); hi("autumn"); Ti && !qt && Fd(); VG.intro();
   }
