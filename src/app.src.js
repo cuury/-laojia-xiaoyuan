@@ -8681,6 +8681,8 @@ gl_Position = projectionMatrix * mvPosition;`,
 		#else
 			shadow = texture2DCompare( shadowMap, shadowCoord.xy, shadowCoord.z );
 		#endif
+			vec2 edgeD = min( shadowCoord.xy, 1.0 - shadowCoord.xy );
+			shadow = mix( 1.0, shadow, smoothstep( 0.0, 0.1, min( edgeD.x, edgeD.y ) ) );
 		}
 		return shadow;
 	}

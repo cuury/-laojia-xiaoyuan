@@ -19,11 +19,22 @@
     const HC = VIL.H.map((h) => cornersOf(h[0], h[1], h[2], h[3], h[4], 0.4));
     const inHouse = (x, z) => HC.some((c, i) => Math.abs(VIL.H[i][0] - x) + Math.abs(VIL.H[i][1] - z) < 40 && inPoly(x, z, c));
     const CORE = [[-1.2, -5.7, 36, 29.2], [-36.2, 31, 5, 63]]; // 两家院子：地面、东西都是单独做的
+    const CUT = [[0, -0.35, 6.75, 28, 0.25, 0.3, 0.2, 0.2], [6.3, 1.05, 33.15, 28, 0.2, 0.3, 0.2, 0.2], [-34.3, 31.9, 2.8, 60.9, 5.8, 2.8, 3.4, 2.3]]; // 村子的地面在这两家院子里挖空
     const inCore = (x, z, m = 0) => CORE.some((b) => x > b[0] - m && x < b[2] + m && z > b[1] - m && z < b[3] + m);
     VIL.T = VIL.T.filter((t) => !inCore(t[0], t[1], 5) && !inHouse(t[0], t[1]));
-    const MI = VIL.M.filter((p) => VIL.inside(p[0], p[1], 3)), MI2 = VIL.M2.filter((p) => VIL.inside(p[0], p[1], 3)), MAIN = [...MI.slice().reverse(), [-203, -7.7], [131, -7.7], ...MI2]; // 马路：村里这段是直的，两头顺着图接出去
-    const ALLR = [[4.4, ...MAIN], ...VIL.R];
-    const roadDist = (x, z) => { let d = 1e9; for (const r of ALLR) for (let i = 1; i < r.length - 1; i++) { const a = r[i], b = r[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - r[0] / 2); } return d; };
+    // 路：中线（算距离用）+ 接好路口的整张路面（画、建模用）
+    const MAIN = VIL.MC, ALLR = [[5.2, ...MAIN], ...VIL.R], ROADS = [...VIL.RP, ...VIL.RO];
+    const RB = ALLR.map((r) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 1; i < r.length; i++) { x0 = Math.min(x0, r[i][0]); x1 = Math.max(x1, r[i][0]); z0 = Math.min(z0, r[i][1]); z1 = Math.max(z1, r[i][1]); } return [x0, x1, z0, z1]; });
+    // 路沿按 10 米一条横带分好，查得快
+    const BAND = new Map(); for (const g of VIL.RP) for (const ps of g) ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length]; for (let k = Math.floor((Math.min(a[1], b[1]) - 10) / 10), e = Math.floor((Math.max(a[1], b[1]) + 10) / 10); k <= e; k++) (BAND.get(k) || BAND.set(k, []).get(k)).push([a[0], a[1], b[0], b[1]]); });
+    const roadDist = (x, z) => { // 到路边还有几米（负的就是在路上）。离路远的只粗算，近了按真正的路沿算（路口的喇叭口也算路）
+      let d = 60;
+      ALLR.forEach((r, k) => { const b = RB[k], h = r[0] / 2; if (x < b[0] - d - h || x > b[1] + d + h || z < b[2] - d - h || z > b[3] + d + h) return; for (let i = 1; i < r.length - 1; i++) { const a = r[i], c = r[i + 1], dx = c[0] - a[0], dz = c[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) - h); } });
+      if (d > 9 || !VIL.inside(x, z, 1)) return d;
+      let m = 1e9, odd = false;
+      for (const [ax, az, bx, bz] of BAND.get(Math.floor(z / 10)) || []) { if (az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax) odd = !odd; const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); m = Math.min(m, Math.hypot(x - ax - dx * t, z - az - dz * t)); }
+      return m > 1e8 ? d : odd ? -m : m;
+    };
 
     /* ---------- 地面底色：田、院坝、踩出来的土、墙根的影子，画在画布上 ----------
      * 两张：村子中心一张细的，整块底板一张粗的（转成和底板一个方向，不浪费） */
@@ -47,6 +58,8 @@
       c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, CV.px, CV.px); c.setTransform(...CV.m);
       c.lineJoin = c.lineCap = "round";
       const path = (ps) => { c.beginPath(); ps.forEach((q3, i) => (i ? c.lineTo(q3[0], q3[1]) : c.moveTo(q3[0], q3[1]))); c.closePath(); };
+      const rpath = (g) => { c.beginPath(); for (const ps of g) { ps.forEach((q3, i) => (i ? c.lineTo(q3[0], q3[1]) : c.moveTo(q3[0], q3[1]))); c.closePath(); } }; // 带洞的路面
+      const edge = (col, ls) => { c.strokeStyle = col; for (const g of ROADS) { rpath(g); for (const [m, a] of ls) { c.globalAlpha = a; c.lineWidth = m * 2; c.stroke(); } } }; // 路沿往外 m 米
       const HH = VIL.H.filter((h) => near2(h[0], h[1], 25)), box4 = (ps) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const a of ps) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); z0 = Math.min(z0, a[1]); z1 = Math.max(z1, a[1]); } return [x0, x1, z0, z1]; };
       const field = (k, ps, an) => {
         const [x0, x1, z0, z1] = box4(ps), D = Math.hypot(x1 - x0, z1 - z0) / 2 + 1; if (inner && !near2((x0 + x1) / 2, (z0 + z1) / 2, D)) return;
@@ -64,9 +77,16 @@
       c.fillStyle = c.strokeStyle = p.d;
       for (const [m, a] of [[9, 0.10], [6.5, 0.14], [4.2, 0.2], [2.2, 0.3]]) { c.globalAlpha = a; for (const h of HH) { path(cornersOf(h[0], h[1], h[2], h[3], h[4], m * 0.5)); c.lineWidth = m; c.fill(); c.stroke(); } }
       // 路两边的土肩
-      for (const [m, a] of [[5, 0.16], [3, 0.3], [1.6, 0.5]]) { c.globalAlpha = a; for (const R of ALLR) { c.beginPath(); R.slice(1).forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.lineWidth = R[0] + m; c.stroke(); } }
+      edge(p.d, [[2.6, 0.16], [1.6, 0.26]]);
       // 近处的田：垄沟顺着最长的那条边
       for (const f of VIL.F) { const ps = f.slice(1); let best = 0, an = 0; ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length], L = len2(a, b); if (L > best) { best = L; an = Math.atan2(b[1] - a[1], b[0] - a[0]); } }); field(f[0], ps, an); }
+      // 大伯家院子那块地的四边盖严，不露出一条直线
+      if (inner) { const b = [[-34.5, 31.8], [3, 31.8], [3, 61], [-34.5, 61]]; c.strokeStyle = p.m; for (let i = 0; i < 9; i++) { path(b); c.globalAlpha = 0.24; c.lineWidth = 11 - i * 1.15; c.stroke(); } c.strokeStyle = p.d; for (let i = 0; i < 5; i++) { path(b); c.globalAlpha = 0.07; c.lineWidth = 7 - i * 1.2; c.stroke(); } }
+      // 咱家屋后到马路这一溜：晒草、堆草垛踩出来的土场子
+      if (inner) { const b = [[-5, -5], [37, -5], [36.5, 0.4], [-3.5, 0.4]]; c.fillStyle = c.strokeStyle = p.d; for (const [m, a] of [[3, 0.16], [2, 0.22], [1, 0.3], [0, 0.55]]) { path(b); c.globalAlpha = a; c.lineWidth = m * 2 + 0.01; c.stroke(); c.fill(); } for (let i = 0; i < 700; i++) { c.globalAlpha = 0.08 + r() * 0.2; c.strokeStyle = r() < 0.6 ? p.s : r() < 0.5 ? "#6d5a3c" : p.y; c.lineWidth = 0.05 + r() * 0.06; const x = -4 + r() * 40, z = -4.8 + r() * 5, a = r() * 6; c.beginPath(); c.moveTo(x, z); c.lineTo(x + Math.cos(a) * (0.2 + r() * 0.5), z + Math.sin(a) * (0.2 + r() * 0.5)); c.stroke(); } }
+      // 路沿带起来的浮土，再把路面本身也画上（从很高的地方看，路也不断）
+      edge(p.d, [[0.9, 0.3], [0.45, 0.45]]);
+      c.fillStyle = s === "snow" ? "#b4b6b7" : "#99948b"; c.globalAlpha = 1; for (const g of ROADS) { rpath(g); c.fill("evenodd"); }
       // 田埂、塘埂上人走出来的土路
       c.strokeStyle = s === "snow" ? "#cfcdc8" : "#b39a70"; for (const [m, a] of [[1.4, 0.3], [0, 0.75]]) { c.globalAlpha = a; for (const k of VIL.K) { c.beginPath(); k.slice(1).forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.lineWidth = k[0] + m; c.stroke(); } }
       // 塘埂：水塘外面一圈踩实的土；树林底下颜色深
@@ -78,7 +98,12 @@
       for (const t of VIL.T) for (const k of [1.15, 0.85, 0.55]) { c.globalAlpha = s === "winter" || s === "snow" ? 0.05 : 0.11; c.beginPath(); c.arc(t[0], t[1], t[2] * k, 0, TAU); c.fill(); }
       // 细的那张：两家院子和马路跟前挖空，边上淡出；粗的那张：细的盖住的地方挖空
       c.globalCompositeOperation = "destination-out"; c.globalAlpha = 1; c.fillStyle = "#000";
-      if (inner) for (const b of CORE) for (const [m, a] of [[0, 0.35], [0.8, 0.5], [1.6, 1]]) { c.globalAlpha = a; c.fillRect(b[0] + m, b[1] + m, b[2] - b[0] - 2 * m, b[3] - b[1] - 2 * m); }
+      if (inner) {
+        // 挖空的地方四边慢慢淡出：[x0,z0,x1,z1, 左,上,右,下各淡几米]
+        for (const [x0, z0, x1, z1, fl, ft2, fr, fb] of CUT) { const n = Math.max(3, Math.round(Math.max(fl, ft2, fr, fb) * 4)); for (let i = 0; i < n; i++) { const t = (i + 0.5) / n, a = x0 + fl * t, b = z0 + ft2 * t, d = x1 - fr * t, e = z1 - fb * t, q5 = Math.min(3, Math.max(fl, fb) * 1.2) * (0.4 + t); c.globalAlpha = 1 / (n - i); c.beginPath(); c.moveTo(a + q5, b); c.arcTo(d, b, d, e, q5); c.arcTo(d, e, a, e, q5); c.arcTo(a, e, a, b, q5); c.arcTo(a, b, d, b, q5); c.closePath(); c.fill(); } }
+        // 咱家大门口到马路的土路，边上是踩出来的，不齐
+        c.strokeStyle = "#000"; path(VIL.GD); for (let i = 0; i < 8; i++) { c.globalAlpha = 1 / (8 - i); c.lineWidth = 1.3 * (1 - i / 7) + 0.01; c.stroke(); c.fill(); }
+      }
       // 两张画布接头的地方互相淡入淡出，不留一条直边
       const pc = VIL.P0.reduce((a, b) => [a[0] + b[0] / 4, a[1] + b[1] / 4], [0, 0]), shr = (m) => VIL.P0.map(([x, z]) => { const l = Math.hypot(x - pc[0], z - pc[1]); return [x - ((x - pc[0]) / l) * m, z - ((z - pc[1]) / l) * m]; });
       if (inner) for (const [w4, a] of [[26, 0.22], [19, 0.3], [12, 0.45], [5, 0.9]]) { path(VIL.P0); c.globalAlpha = a; c.lineWidth = w4; c.strokeStyle = "#000"; c.stroke(); }
@@ -95,7 +120,7 @@
         { vec2 p = vgP.xz; float fd = 1.0 - smoothstep(10.0, 40.0, length(vViewPosition)); diffuseColor.rgb *= 0.9 + 0.2 * vn2(p * 1.7); diffuseColor.rgb *= 1.0 + fd * (0.22 * vn2(p * 9.0) + 0.16 * vn2(p * 31.0) - 0.19); diffuseColor.a *= smoothstep(0.02, 0.3, diffuseColor.a * (0.8 + 0.4 * vn2(p * 2.3))); }`);
     };
     return gmat; };
-    const gm = new B(quad(VIL.P0, ([x, z]) => [(x - OX) / SZ, 1 - (z - OZ) / SZ]), mkG(CIN.t)); gm.position.y = 0.012; gm.receiveShadow = true; gm.renderOrder = -1; G.add(gm);
+    const gm = new B(quad(VIL.P0, ([x, z]) => [(x - OX) / SZ, 1 - (z - OZ) / SZ]), mkG(CIN.t)); gm.position.y = 0.0225; gm.receiveShadow = true; gm.renderOrder = -1; G.add(gm);
     const gm2 = new B(quad(P4, (_, i) => [[0, 1], [1, 1], [1, 0], [0, 0]][i]), mkG(COUT.t)); gm2.position.y = 0.01; gm2.renderOrder = -2; G.add(gm2);
 
     /* ---------- 路 ---------- */
@@ -106,17 +131,25 @@
     };
     const smooth = (ps) => { if (ps.length < 3) return ps; const o = [ps[0]]; for (let i = 0; i < ps.length - 1; i++) { const a = ps[Math.max(0, i - 1)], b = ps[i], c = ps[i + 1], d = ps[Math.min(ps.length - 1, i + 2)], n = Math.max(1, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 3)); for (let k = 1; k <= n; k++) { const t = k / n, t2 = t * t, t3 = t2 * t; o.push([0, 1].map((j) => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t2 + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t3))); } } return o; };
     const ribbon = (ps, wd2, y) => { const pos = [], idx = [], nor = []; ps.forEach((p, i) => { const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l, k = (wd2 / 2) * (1 + 0.05 * Math.sin(i * 1.7)); pos.push(p[0] + nx * k, y, p[1] + nz * k, p[0] - nx * k, y, p[1] - nz * k); nor.push(0, 1, 0, 0, 1, 0); if (i) { const o = i * 2; idx.push(o - 2, o, o - 1, o - 1, o, o + 1); } }); const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(pos.map((_, i) => 0).slice(0, (pos.length / 3) * 2), 2)); g.setIndex(idx); return g; };
+    // 一整张平的路面（带洞），只留朝上的面
+    const flat = (g, y) => {
+      const sh = new Lo(g[0].map(([x, z]) => new oe(x, -z))); sh.holes = g.slice(1).map((r5) => new Lo(r5.map(([x, z]) => new oe(x, -z))));
+      const e = new Uo(sh, { depth: 0.01, bevelEnabled: false }).rotateX(-Math.PI / 2), t = e.index ? e.toNonIndexed() : e, a = t.attributes.position, n = t.attributes.normal, pos = [];
+      for (let i = 0; i < a.count; i += 3) if (n.getY(i) > 0.5) for (let k = 0; k < 3; k++) pos.push(a.getX(i + k), y, a.getZ(i + k));
+      const o = new gt(); o.setAttribute("position", new Qe(pos, 3)); o.setAttribute("normal", new Qe(pos.map((_, i) => (i % 3 === 1 ? 1 : 0)), 3)); o.setAttribute("uv", new Qe(new Float32Array((pos.length / 3) * 2), 2)); return o;
+    };
     {
-      const gs = VIL.R.map((r, i) => ribbon(smooth(r.slice(1)), r[0], 0.022 + i * 0.0012));
-      gs.push(ribbon(smooth([...MI.slice().reverse(), [-203, -7.7], [-60, -7.7], [-20, -7.7]]), 4.4, 0.04), ribbon(smooth([[52, -7.7], [131, -7.7], ...MI2]), 4.4, 0.04));
-      const e1 = MI[MI.length - 1], e2 = MI2[MI2.length - 1]; E.FAR.add(new B(ribbon([[e1[0] - 700, e1[1] + 40], e1], 4.4, 0.04), roadMat), new B(ribbon([e2, [e2[0] + 800, e2[1] + 20]], 4.4, 0.04), roadMat));
-      const m = new B($l(gs), roadMat); m.receiveShadow = true; G.add(m);
+      const m = new B($l(VIL.RP.map((g) => flat(g, 0.04))), roadMat); m.receiveShadow = true; m.name = "roads"; G.add(m);
+      // 底板外面：每条路接着往远处走
+      const f = new B($l([...VIL.RO.map((g) => flat(g, 0.04)), ...VIL.RE.map((r5) => ribbon(smooth(r5.slice(1)), r5[0], 0.04).toNonIndexed())]), roadMat); f.name = "roadsFar"; E.FAR.add(f);
+      // 大门口到马路的土路，跟院子前面那块地是一样的土
+      const d = new B(new xe(16.2, 0.0195, 5.704).translate(4.5, 0.00975, -2.848), Fi(15920354)); d.receiveShadow = true; d.castShadow = false; G.add(d); Nr(d);
     }
 
     /* ---------- 水泥院坝：伸缩缝、水渍用着色器画，近看边是直的 ---------- */
     {
       const pos = [], uv = [], nor = [], idx = [];
-      VIL.Y.forEach((y, k) => { const c = cornersOf(y[0], y[1], y[2], y[3], y[4]), o = pos.length / 3, h = 0.018 + (k % 4) * 0.0008; c.forEach(([x, z]) => { pos.push(x, h, z); nor.push(0, 1, 0); }); uv.push(0, 0, y[2], 0, y[2], y[3], 0, y[3]); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); });
+      VIL.Y.forEach((y, k) => { const c = cornersOf(y[0], y[1], y[2], y[3], y[4]), o = pos.length / 3, h = 0.028 + (k % 4) * 0.0008; c.forEach(([x, z]) => { pos.push(x, h, z); nor.push(0, 1, 0); }); uv.push(0, 0, y[2], 0, y[2], y[3], 0, y[3]); idx.push(o, o + 2, o + 1, o, o + 3, o + 2); });
       const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setIndex(idx);
       const m = P(0xcdc4b0, { side: 2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 });
       m.onBeforeCompile = (sh) => {
@@ -233,8 +266,10 @@
       if (!y[5]) return;
       const [px, pz, L, W, yaw] = y, K = (chunks[keyOf(px, pz)] ||= Kit()), M = new ft().makeRotationY(yaw).setPosition(px, 0, pz), brick = hx([0xa4604a, 0x9c5a44, 0xb8b0a0][(r() * 3) | 0]), cap = hx(0x8f8a80), c = Math.cos(yaw), s = Math.sin(yaw);
       const put = (x0, z0, x1, z1) => { const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2)); for (let i = 0; i < n; i++) { const a = [x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n], b = [x0 + ((x1 - x0) * (i + 1)) / n, z0 + ((z1 - z0) * (i + 1)) / n], wx = px + c * (a[0] + b[0]) / 2 + s * (a[1] + b[1]) / 2, wz = pz - s * (a[0] + b[0]) / 2 + c * (a[1] + b[1]) / 2; if (inHouse(wx, wz) || roadDist(wx, wz) < 0.8 || inCore(wx, wz, 0.5)) continue; const t = 0.12, X0 = Math.min(a[0], b[0]), X1 = Math.max(a[0], b[0]), Z0 = Math.min(a[1], b[1]), Z1 = Math.max(a[1], b[1]); K.box(M, X0 - t, X1 + t, 0, 1.9, Z0 - t, Z1 + t, brick); K.box(M, X0 - t - 0.05, X1 + t + 0.05, 1.9, 2, Z0 - t - 0.05, Z1 + t + 0.05, cap, true); SEGS.push([px + c * a[0] + s * a[1], pz - s * a[0] + c * a[1], px + c * b[0] + s * b[1], pz - s * b[0] + c * b[1]]); } };
-      const a = L / 2, b = W / 2; put(-a, -b, -a, b); put(a, -b, a, b); put(-a, b, -1.7, b); put(1.7, b, a, b);
-      for (const g of [-1.7, 1.7]) { K.box(M, g - 0.25, g + 0.25, 0, 2.5, b - 0.25, b + 0.25, brick); K.box(M, g - 0.32, g + 0.32, 2.5, 2.62, b - 0.32, b + 0.32, cap, true); const cs = [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]].map(([i, j]) => [px + c * (g + i) + s * (b + j), pz - s * (g + i) + c * (b + j)]); cs.forEach((p, i) => SEGS.push([...p, ...cs[(i + 1) % 4]])); }
+      const a = L / 2, b = W / 2, sd = y[6] || 0; // 门开在哪边：0 正面 1 右 3 左（朝着路）
+      const wall1 = (x0, z0, x1, z1, gate) => { if (!gate) return put(x0, z0, x1, z1); const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, m = l / 2; put(x0, z0, x0 + ux * (m - 1.7), z0 + uz * (m - 1.7)); put(x0 + ux * (m + 1.7), z0 + uz * (m + 1.7), x1, z1); };
+      wall1(-a, -b, -a, b, sd === 3); wall1(a, -b, a, b, sd === 1); wall1(-a, b, a, b, sd !== 1 && sd !== 3);
+      for (const g of [-1.7, 1.7]) { const gx = sd === 1 ? a : sd === 3 ? -a : g, gz = sd === 1 || sd === 3 ? g : b; K.box(M, gx - 0.25, gx + 0.25, 0, 2.5, gz - 0.25, gz + 0.25, brick); K.box(M, gx - 0.32, gx + 0.32, 2.5, 2.62, gz - 0.32, gz + 0.32, cap, true); const cs = [[-0.25, -0.25], [0.25, -0.25], [0.25, 0.25], [-0.25, 0.25]].map(([i, j]) => [px + c * (gx + i) + s * (gz + j), pz - s * (gx + i) + c * (gz + j)]); cs.forEach((p, i) => SEGS.push([...p, ...cs[(i + 1) % 4]])); }
     });
     for (const k in chunks) { const m = chunks[k].mesh(kitMat); m.receiveShadow = true; G.add(m); }
     const lm = litGeo.mesh(new Gt({ color: 0x55626c, emissive: 0xffc46b, emissiveIntensity: 0, roughness: 0.4 })); G.add(lm); E.lits.push(lm.material);
@@ -275,7 +310,7 @@
         list.forEach(([, , , ev, v], i) => { cm.setMatrixAt(i, (s === "winter" || s === "snow") && !ev ? zero : base[i]); ev ? col.setHex(s === "snow" ? 0xc9d3d0 : 0x5c7a50) : col.setHex(C[0]).lerp(c2.setHex(C[1]), v); cm.setColorAt(i, col.multiplyScalar(0.82 + v * 0.26)); });
         cm.instanceMatrix.needsUpdate = true; if (cm.instanceColor) cm.instanceColor.needsUpdate = true;
         gone.clear();
-        roadMat.color.setHex(Si.road); if (s === "snow") roadMat.color.lerp(c2.setHex(0xe6e9ec), 0.62);
+        roadMat.color.setHex(Si.road); if (s === "snow") roadMat.color.lerp(c2.setHex(0xe6e9ec), 0.36);
         paint(s);
       });
     }
@@ -302,9 +337,10 @@
       onSeason.push((s) => { im.visible = s !== "summer" && s !== "spring"; im.material.color.setHex(s === "snow" ? 0xe2ddd2 : s === "winter" ? 0xb3965f : 0xcfab62); });
       // 电线杆：顺着马路和去东边的那条路
       const gs = [], wires = [];
-      const line = (pts) => { let prev = null; for (const [x, z] of pts) { if (inHouse(x, z) || roadDist(x, z) < 0.2) { continue; } gs.push(new ce(0.1, 0.15, 8, 6).translate(x, 4, z).toNonIndexed(), new xe(0.12, 0.12, 1.7).translate(x, 7.6, z).toNonIndexed()); SEGS.push([x - 0.12, z, x + 0.12, z]); if (prev && Math.hypot(prev[0] - x, prev[1] - z) < 60) for (const d of [-0.75, 0.75]) for (let k = 0; k < 8; k++) { const y = (t) => 7.7 - Math.sin(Math.PI * t) * 0.8, a = k / 8, b = (k + 1) / 8; wires.push(prev[0] + (x - prev[0]) * a, y(a), prev[1] + (z - prev[1]) * a + d, prev[0] + (x - prev[0]) * b, y(b), prev[1] + (z - prev[1]) * b + d); } prev = [x, z]; } };
-      const p1 = []; for (let x = -196; x < 130; x += 32) if (x < -34 || x > 46) p1.push([x, -10.7]); line(p1); line(MI.filter((_, i) => i % 7 === 6).map(([x, z]) => [x, z - 3.4])); line(MI2.filter((_, i) => i % 7 === 3).map(([x, z]) => [x, z - 3.4]));
-      const r2 = VIL.R[1].slice(1), p2 = []; for (let i = 1; i < r2.length; i += 2) { const a = r2[i - 1], b = r2[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; p2.push([b[0] - nx * 3.6, b[1] - nz * 3.6]); } line(p2);
+      const line = (pts) => { let prev = null; for (const [x, z] of pts) { if (inHouse(x, z) || roadDist(x, z) < 0.45 || VIL.Y.some((y) => inPoly(x, z, cornersOf(y[0], y[1], y[2], y[3], y[4], 0.3)))) { continue; } gs.push(new ce(0.1, 0.15, 8, 6).translate(x, 4, z).toNonIndexed(), new xe(0.12, 0.12, 1.7).translate(x, 7.6, z).toNonIndexed()); SEGS.push([x - 0.12, z, x + 0.12, z]); if (prev && Math.hypot(prev[0] - x, prev[1] - z) < 60) for (const d of [-0.75, 0.75]) for (let k = 0; k < 8; k++) { const y = (t) => 7.7 - Math.sin(Math.PI * t) * 0.8, a = k / 8, b = (k + 1) / 8; wires.push(prev[0] + (x - prev[0]) * a, y(a), prev[1] + (z - prev[1]) * a + d, prev[0] + (x - prev[0]) * b, y(b), prev[1] + (z - prev[1]) * b + d); } prev = [x, z]; } };
+      // 沿着一条路的一侧隔几十米一根：off 是离中线几米（正的在左手边）
+      const along = (ps, gap, off, ok) => { const o = []; let acc = gap * 0.5; for (let i = 1; i < ps.length; i++) { const a = ps[i - 1], b = ps[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; let t = acc; for (; t < l; t += gap) { const x = a[0] + ((b[0] - a[0]) * t) / l + nx * off, z = a[1] + ((b[1] - a[1]) * t) / l + nz * off; if (VIL.inside(x, z, 2) && (!ok || ok(x, z))) o.push([x, z]); } acc = t - l; } return o; };
+      line(along(MAIN, 34, -3.7, (x) => x < -34 || x > 46)); line(along(VIL.R[0].slice(1), 34, -3.7));
       G.add(new B($l(gs), P(0x8d877b)));
       const wg = new gt(); wg.setAttribute("position", new Qe(wires, 3)); G.add(new xr(wg, new Ns({ color: 0x2a2a2a, transparent: true, opacity: 0.5 })));
     }
@@ -323,8 +359,8 @@
     Wo.visible = false; q.uncle && q.uncle.traverse((m) => { if (m.isMesh && (Array.isArray(m.material) ? m.material.includes(_i) : m.geometry.type === "BoxGeometry" && m.position.y < -1)) m.visible = false; });
     ss.geometry = new jt(2300, 2300); ss.position.x = 3; ss.position.z = 260; Nr(ss);
     const Gr0 = Gr;
-    Gr = function (n, e) { Gr0(n, e); Wo.visible = false; hM.visible = pM.visible = true; PLATE.visible = n; ss.visible = !n; };
-    PLATE.visible = Ti; hM.visible = pM.visible = true;
+    Gr = function (n, e) { Gr0(n, e); Wo.visible = false; hM.visible = pM.visible = false; PLATE.visible = n; ss.visible = !n; };
+    PLATE.visible = Ti; hM.visible = pM.visible = false; // 原来门口那一截路和路边：换成村里整张的了
 
     /* ---------- 挡住视线的近处房子变淡；远近裁剪、雾跟着镜头高度走 ---------- */
     const ray = new zo(), hit = new w(); let far0 = 0;
@@ -378,5 +414,6 @@
     // 出了院子一直往前走，会越走越快，村子大
     let fwdT = 0;
     ticks.push((dt) => { const go = X.walk && !window.__room && (En.w || En.arrowup || En["pad-f"]) && !inCore(Le.position.x, Le.position.z, 6); fwdT = go ? fwdT + dt : 0; window.__boost = 1 + Math.min(1.8, Math.max(0, fwdT - 1.2) * 0.6); });
-    return { G, NEAR, SEGS, inHouse, inCore, inPoly, roadDist, PLATE, intro };
+    const YC = VIL.Y.map((y) => cornersOf(y[0], y[1], y[2], y[3], y[4], 0.15)), inYard = (x, z) => YC.some((c, i) => Math.abs(VIL.Y[i][0] - x) + Math.abs(VIL.Y[i][1] - z) < 90 && inPoly(x, z, c));
+    return { G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
   }

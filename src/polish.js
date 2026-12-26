@@ -183,7 +183,7 @@
       for (let i = 0, t = 0; i < NG && t < NG * 14; t++) {
         let x, z; const k = r();
         if (k < 0.18) { const s = r() < 0.5 ? -0.75 - r() * 0.5 : 33.7 + r() * 0.6; x = s; z = r() * 29; } else if (k < 0.28) { x = r() * 33; z = 28.8 + r() * 0.7; } else if (k < 0.45) { x = -120 + r() * 240; z = r() < 0.5 ? -4.9 + r() * 1.1 : -10.5 - r() * 1.2; } else if (k < 0.7) { x = -62 + r() * 130; z = -30 + r() * 110; } else { const o = wild[(r() * wild.length) | 0]; x = o.x0 + r() * (o.x1 - o.x0); z = o.z0 + r() * (o.z1 - o.z0); if (!VG.inPoly(x, z, o.ps)) continue; }
-        if (solid.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) || VG.inHouse(x, z) || VG.roadDist(x, z) < 0.25) continue;
+        if (solid.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) || VG.inHouse(x, z) || VG.roadDist(x, z) < 0.25 || VG.inYard(x, z) || VG.inPoly(x, z, VIL.GD)) continue;
         if (k >= 0.45 && k < 0.7 && (VIL.Y.some((y) => Math.hypot(y[0] - x, y[1] - z) < y[2] * 0.6) || plots.some((ps) => ps.some((b) => VG.inPoly(x, z, b.ps))))) continue;
         gp.push([x, z, 0.16 + r() * r() * 0.42]); i++;
       }

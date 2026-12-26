@@ -246,7 +246,8 @@
         const grove = R() < 0.3 ? 5 : 1;
         for (let k = 0; k < grove; k++) pts.push([x + (R() - 0.5) * 12, z + (R() - 0.5) * 12, R() < 0.2 ? 2 : 1]);
       }
-      const keep = pts.filter(([x, z]) => !inCore(x, z, 2) && !(z > -9.9 && z < -5.5));
+      const onExt = (x, z) => VIL.RE.some((r) => { for (let i = 2; i < r.length; i++) { const a = r[i - 1], b = r[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r[0] / 2 + 1.6) return true; } return false; }); // 接到远处的路上不长树
+      const keep = pts.filter(([x, z]) => !inCore(x, z, 2) && !onExt(x, z));
       const n = keep.length;
       const trunkG = new ce(0.12, 0.2, 1, 5);
       trunkG.translate(0, 0.5, 0);
