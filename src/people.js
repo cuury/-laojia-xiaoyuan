@@ -439,8 +439,8 @@
       p.bl -= dt; if (p.bl < -0.13) p.bl = 1.8 + Math.random() * 4.5;
       const eyeS = p.bl < 0 ? 0.12 : p.look.old ? 0.82 : 1, ey = 1.6 + (p.look.kid ? -0.002 : 0.005);
       m2.makeScale(1, eyeS, 1); m2.setPosition(0.008, ey - J.neckY - 0.02, 0); m1.multiplyMatrices(headM, m2); setBone(p, BN.eye, m1, 0, ey, 0);
-      const mo = talk ? 1 + Math.abs(Math.sin(t * 11 + p.seed)) * 2.6 : 1, my = 1.6 - 0.46 * 0.13;
-      m2.makeScale(1, mo, talk ? 0.88 : 1); m2.setPosition(0.008, my - J.neckY - 0.02, 0); m1.multiplyMatrices(headM, m2); setBone(p, BN.mouth, m1, 0, my, 0);
+            const mo = p.mo !== undefined ? p.mo : talk ? 1 + Math.abs(Math.sin(t * 11 + p.seed)) * 2.6 : 1, my = 1.6 - 0.46 * 0.13;
+      m2.makeScale(1, mo, talk ? 0.88 : 1); m2.setPosition(0.008, my - J.neckY - 0.02, 0); m1.multiplyMatrices(headM, m2); setBone(p, BN.mouth, m1, 0, my, 0); if (p.hm) { m2.makeTranslation(0.008, my - J.neckY - 0.02, 0); p.hm.multiplyMatrices(headM, m2); }
       // 胳膊：手去哪，胳膊肘自己找位置
       const lu = J.shY - J.elY, lf2 = J.elY - J.wrY + 0.035;
       up.updateMatrix();

@@ -418,7 +418,7 @@
       const lf = Mk().add(new cn(0.42, 0.1, 9, 1, true).rotateX(Math.PI).translate(0, 0.03, 0), 0xffffff).tube([0, -0.5, 0], [0, -0.02, 0], 0.012, 0x7a9a50, 4).geo(), fl = Mk().ball(0, 0, 0, 0.09, 0.1, 0.09, 0xe89ab4, 7).ball(0, 0.05, 0, 0.04, 0.05, 0.04, 0xf0d070, 5).tube([0, -0.6, 0], [0, -0.05, 0], 0.01, 0x7a9a50, 4).geo(); const li = new mi(lf, VM, L.length), fi = new mi(fl, VM, L.length), c = new Be(); let nf = 0; L.forEach(([x, z, p, q2], i) => { const y = PLV[pd] - HILL(x, z); I0.position.set(x, y + 0.06 + p * 0.4, z); I0.rotation.set((q2 - 0.5) * 0.4, p * 6, (p - 0.5) * 0.4); I0.scale.setScalar(0.7 + q2 * 0.8); I0.updateMatrix(); li.setMatrixAt(i, I0.matrix); li.setColorAt(i, c.setHex(0x5a8a4a).multiplyScalar(0.8 + q2 * 0.5)); if (q2 > 0.8) { I0.position.y = y + 0.62 + p * 0.2; I0.rotation.set(0, 0, 0); I0.scale.setScalar(1); I0.updateMatrix(); fi.setMatrixAt(nf++, I0.matrix); } }); fi.count = nf; li.frustumCulled = fi.frustumCulled = false; G.add(li, fi); onSeason.push((s) => (li.visible = fi.visible = s === "summer")); }
 
     /* ---------- 晾的衣服、秋天院坝上晒的粮食 ---------- */
-    const storyNow = () => X.show || ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].some((i) => { const b = document.getElementById(i); return b && /播放中/.test(b.textContent); });
+    const storyNow = () => X.show || ["bStory", "bStory2", "bStory3", "bStory4", "bStory5", "bStory6"].some((i) => { const b = document.getElementById(i); return b && /播放中/.test(b.textContent); });
     const dry = (() => {
       const cp = [], cc = [], ch = [], ci = [], k = Mk(), r = rnd(4411), gold = []; let n = 0;
       for (const y of VIL.Y) { if (y[5] === 2) continue; const [px, pz, L, W1, a] = y, c = Math.cos(a), s = Math.sin(a), wp = (u, v) => [px + c * u + s * v, pz - s * u + c * v]; if (hyp(px - HOME[0], pz - HOME[1]) > 210) continue;
@@ -489,7 +489,7 @@
         if (!best || inCore(best.m.x, best.m.z)) return; const wall = ray.intersectObjects(Oi, false).find((h) => Vd(h.object)); if (wall && wall.distance < bd - 0.5) return; e.stopImmediatePropagation(); const kd = best.m.b && best.kind === "ox" ? "graze" : best.kind, L = SAY[kd] || SAY.old; sayAt(L[(Math.random() * L.length) | 0], () => best.m, best.m.p ? 1.95 * best.m.p.s : best.m.b ? 1.7 * best.m.b.s : 2.0); if (best.p) TALK[best.p.id] = now() + 2.2; if (kd === "dog" && Re && Un) try { Xo.bark(Mn(new w(best.m.x, 0.5, best.m.z), Re.master), Re.ac.currentTime + 0.03); } catch (er) {} }, { capture: true }); }
 
     /* ---------- 每帧 ---------- */
-    const story = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].map((i) => document.getElementById(i)); let ls = 0, rnk = 0;
+    const story = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5", "bStory6"].map((i) => document.getElementById(i)); let ls = 0, rnk = 0;
     ticks.push((dt0) => {
       const dt = Math.min(0.08, dt0 || 0.016), t = now(); FR++; camP.copy(Le.position); fru.setFromProjectionMatrix(fm.multiplyMatrices(Le.projectionMatrix, Le.matrixWorldInverse));
       tickWeather(dt); dry(); umbOn = wet() || X.snow > 0;

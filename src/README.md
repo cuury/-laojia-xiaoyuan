@@ -7,6 +7,7 @@
 - `people.js`：人物和家禽家畜重做（五官、发型、四季衣服、弯胳膊弯膝盖、眨眼、说话）。每个人的样子在 LOOK 表里改。
 - `polish.js`：远近房子、庄稼野草、地面、晾的衣服、影子、菜单收拢、开场镜头。
 - `era.js`：「年代：小时候」——后来盖的那排楼房沉下去，连同后面那片地变回打麦场，二十六块场一家一块：碾场、打连枷、扬场、垛麦垛、晒粮食、夜里看场、学骑车；还有「打麦场」这段回忆。
+- `candy.js`：回忆「买糖」——走路去小卖部，一毛钱一颗的糖只有五分钱，老奶奶咬下一半给他；小丸子讲的那段录音在 `stories/`，`stories.json` 里 `cues` 是换画面的时间，`caps` 是一句一句的字幕。
 - `batch.js`：手机上把不动的、一个颜色的小块并成一整块画，少画几百趟；谁动了就单独拎出来。
 - `vdata.js`：整个村子的平面数据（房子、院坝、路、田、水塘、树、砖坯场），照 2010 年 11 月的卫星图描的，真实比例，由 `tools/conv10.py` 生成：`python3 conv10.py ../vdata.js`。描的坐标都在 `tools/geo10.py`（单位米，改房子、改路就改这里），漏描的小房子在 `tools/hx10.json`，补的偏房、院坝、灌木在 `tools/auto10.json`，树在 `tools/trees10.json`，`tools/net.py` 把各条路接起来、路口倒圆角（要用到 `roads.py`）。 成片的高树描在 `tools/tall10.json`（种类、高矮、株距、边界），改了重新跑一遍 `conv10.py`；核实没有的房子在 `geo10.py` 里把屋顶写成 `x`。
 - `village.js`：按 `vdata.js` 把村子盖起来——地势（`HILL`：路口往西的小下坡、出村的长上坡）、地面底色（随季节重画）、路、水塘和土坡、六百多栋大小房子、各家各户的灯（按时间亮灭）、院墙、树、灌木、砖坯场、沙盘底板、「全村」视角、开场从高处飞到院子。 盖房子前先让所有东西「互相让开」：屋檐不插进隔壁，院墙、树冠、灌木不穿房子。墙皮、瓦、路面的旧样子用一张无缝花纹（`polish.js` 里的 `AGE`）。水塘有倒影：把镜头翻到水面底下再画一遍，只画近处的塘。
@@ -18,6 +19,6 @@
 
 ```
 npm i esbuild
-node src/build.mjs src/app.src.js src/vdata.js src/extra.js src/stories.js src/play.js src/play2.js src/people.js src/village.js src/life.js src/weeds.js src/era.js src/batch.js src/polish.js app.js
+node src/build.mjs src/app.src.js src/vdata.js src/extra.js src/stories.js src/play.js src/play2.js src/people.js src/village.js src/life.js src/weeds.js src/era.js src/candy.js src/batch.js src/polish.js app.js
 python3 src/stamp.py .
 ```

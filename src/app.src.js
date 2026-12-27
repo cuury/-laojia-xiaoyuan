@@ -29150,7 +29150,7 @@ diffuseColor.rgb *= mix(` +
     tellPg = async (n) => {
       let e = PG.i++;
       if (PG.mode && e) await new Promise((t) => (PG.res = t));
-      PG.mode === "skip" ? vt("") : (vt(n && PG.kid && PG.say ? PG.say(n) : n), PG.mode && PG.turn && PG.turn(e, n));
+      PG.mode === "skip" ? vt("") : (PG.caps || vt(n && PG.kid && PG.say ? PG.say(n) : n), PG.mode && PG.turn && PG.turn(e, n));
     },
     // 放回忆的时候镜头张大一点（竖着拿的手机画面窄，要更大），放完回到原来看的地方
     stView = null,
@@ -29169,6 +29169,8 @@ diffuseColor.rgb *= mix(` +
       stFov(n);
       if (!PG.mode) return (PG.fast = !1);
       PG.mode === "play" && PG.au && (PG.au.stopped ? (PG.mode = "skip") : (PG.q = PG.cues.filter((t) => t <= PG.au.currentTime).length));
+      // 这段录音自己带字幕：按她说话的时间一句一句显示原话
+      if (PG.mode === "play" && PG.caps && PG.au) { let c = ""; for (let [t, s] of PG.caps) t <= PG.au.currentTime && (c = s); c !== PG.cap && vt((PG.cap = c)); }
       if (PG.res && (PG.mode === "skip" || PG.q >= PG.i - 1)) { let t = PG.res; ((PG.res = null), t()); }
       PG.fast = PG.mode === "skip" || (!PG.res && PG.q > PG.i - 1);
     },

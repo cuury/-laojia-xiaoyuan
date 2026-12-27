@@ -147,7 +147,7 @@
     // 围着麦垛追着跑的兄妹（讲回忆时用）
     VL.egirl = Object.assign({}, L.LOOK.girl); const tag = [["egirl", 0.72, 0], ["eboy", 0.8, -0.62]].map(([id, s, a]) => ({ p: who(id, s), a }));
     // 拉麦子的拖拉机：整车加一大车麦捆
-    const haul = new nt(), hD = who("edad", 1); if (q.tractor) haul.add(mesh(L.bake(q.tractor))); { const m = new B(stackG(1.32, 1.0, 1.75, 0, 611), strawM); m.position.set(-1.78, 0.98, 0); m.castShadow = true; const t9 = []; for (let i = 0; i < (LOW ? 40 : 130); i++) { const a = R() * TAU, y = R(); t9.push([-1.78 + Math.cos(a) * 1.3 * (1 - y * y * 0.6), 1.02 + y * 1.45, Math.sin(a) * 0.98 * (1 - y * y * 0.6), Math.PI / 2 - a, 0.22 + R() * 0.2, 1.1 + R() * 1.1]); } haul.add(m); const im = inst(tuftG, tuftM, t9, haul, put); im.castShadow = false; const k = Mk(); for (const x of [-2.3, -1.3]) k.add(new Va(0.995, 1.015, 28, 1, 0, Math.PI).rotateY(Math.PI / 2).scale(1, 1.62, 1).translate(x, 1.0, 0), 0x6f5433); haul.add(mesh(k.geo())); } haul.add(hD.o); hD.o.visible = true; hD.o.position.set(-1.62, 0.13, 0); EG.add(haul);
+    const trG = q.tractor ? L.bake(q.tractor) : null, haul = new nt(), hD = who("edad", 1); if (trG) haul.add(mesh(trG)); { const m = new B(stackG(1.32, 1.0, 1.75, 0, 611), strawM); m.position.set(-1.78, 0.98, 0); m.castShadow = true; const t9 = []; for (let i = 0; i < (LOW ? 40 : 130); i++) { const a = R() * TAU, y = R(); t9.push([-1.78 + Math.cos(a) * 1.3 * (1 - y * y * 0.6), 1.02 + y * 1.45, Math.sin(a) * 0.98 * (1 - y * y * 0.6), Math.PI / 2 - a, 0.22 + R() * 0.2, 1.1 + R() * 1.1]); } haul.add(m); const im = inst(tuftG, tuftM, t9, haul, put); im.castShadow = false; const k = Mk(); for (const x of [-2.3, -1.3]) k.add(new Va(0.995, 1.015, 28, 1, 0, Math.PI).rotateY(Math.PI / 2).scale(1, 1.62, 1).translate(x, 1.0, 0), 0x6f5433); haul.add(mesh(k.geo())); } haul.add(hD.o); hD.o.visible = true; hD.o.position.set(-1.62, 0.13, 0); EG.add(haul);
     // 满场追着跑的孩子
     const runK = ["kidA2", "kidD", "kidC"].slice(0, many(3, 2)).map((id, i) => ({ p: who(id, 0.66 + 0.04 * i), d: i * 1.7 }));
 
@@ -263,7 +263,7 @@
       } finally { ERA.story = null; ERA.fol = false; lastH = ""; hn = null; xt !== e0.season && hi(e0.season); Xt !== e0.weather && Ms(e0.weather); bn.value = e0.h; bi(e0.h); e0.dio && Gr(true, true); if (ERA.on !== e0.on) set(e0.on, false, true); b.textContent = "打麦场"; Mai = false; }
     }
     const full = HOMEP.len; { const b = $("bStory5"); if (b) b.onclick = () => { $("memMenu").style.display = "none"; play(); }; }
-    window.__eraX = { ERA, set, play, NOW: () => NOW, EG, HOMEP, HAULP, BLOOP, KLOOP, on, PLOT, OUR, KIND, carr };
+    window.__eraX = { H: { mkPath, on, trG }, ERA, set, play, NOW: () => NOW, EG, HOMEP, HAULP, BLOOP, KLOOP, on, PLOT, OUR, KIND, carr };
     return window.__eraX;
   }
 

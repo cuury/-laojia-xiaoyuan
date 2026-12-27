@@ -137,6 +137,7 @@
     const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx });
     buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat });
     buildEra({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx });
+    buildCandy({ X, LOW, LIFE, rnd, H: window.__eraX.H });
 
     /* ---------- 远处的树：换成一簇簇叶片 ---------- */
     {
@@ -323,7 +324,7 @@
 
     /* ---------- 放回忆、玩游戏时，挡在镜头前的树冠先隐去 ---------- */
     {
-      const btns = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].map((i) => document.getElementById(i));
+      const btns = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5", "bStory6"].map((i) => document.getElementById(i));
       const crowns = [...Nd, ...Od, ...zd].filter((m) => m.isInstancedMesh), hid = new Set(), seg = new w(), v = new w(), c = new w();
       let n = 0;
       ticks.push(() => {

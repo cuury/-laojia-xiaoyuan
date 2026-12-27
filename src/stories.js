@@ -17,6 +17,7 @@
       { id: "potato", ic: "🍠", n: "冬天洗红薯、烤红薯", kn: "洗红薯、烤红薯", place: "pool", pages: 9, run: () => WM() },
       { id: "grain", ic: "🚜", n: "爸爸开拖拉机拉粮食", kn: "爷爷开拖拉机", place: "yard", pages: 4, run: () => $M() },
       { id: "newyear", ic: "🧨", n: "过年", kn: "过年", place: "main", pages: 9, run: () => Vb() },
+      { id: "candy", ic: "🍬", n: "买糖", kn: "爸爸买糖", place: "road", pages: 7, run: () => window.__candy.play() },
       { id: "mill", ic: "🌾", n: "打麦场", kn: "打麦场", place: "mill", pages: 8, run: () => window.__eraX.play() },
     ];
     const sceneOf = (id) => SCENES.find((x) => x.id === id);
@@ -128,9 +129,9 @@
     const sceneBusy = () => Lr || Ur || Hr || Qo || Mai || (window.__play2 && __play2.GAME && __play2.GAME.busy) || (window.__x && __x.show);
     function runScene(sc, o) {
       try { qt && ws(false); Kt && $("bEdit").click(); } catch (e) {}
-      Object.assign(PG, { i: 0, q: 0, res: null, cues: [], au: null, kid: false, fast: false }, o);
+      Object.assign(PG, { i: 0, q: 0, res: null, cues: [], au: null, kid: false, fast: false, caps: null, cap: "" }, o);
       document.body.classList.add("telling");
-      return (sceneDone = Promise.resolve(sc.run()).catch((e) => console.warn("scene", e && e.stack)).then(() => { PG.mode = null; PG.kid = false; PG.fast = false; PG.au = null; }));
+      return (sceneDone = Promise.resolve(sc.run()).catch((e) => console.warn("scene", e && e.stack)).then(() => { PG.mode = null; PG.kid = false; PG.fast = false; PG.au = null; PG.caps = null; }));
     }
     // 上一段画面还没收完尾，就等它一下（会快进，一两秒）
     async function sceneFree() { if (PG.mode) { PG.mode = "skip"; await sceneDone; } if (sceneBusy()) { toastMsg("正在放别的，等放完再来"); return false; } return true; }
@@ -333,7 +334,7 @@
     }
     async function play(s, back) {
       const same = playing && playing.s === s; stopVoice(); if (same) return;
-      const sc = sceneOf(s.scene), a = new Audio(s.blob ? URL.createObjectURL(s.blob) : s.file);
+      const sc = sceneOf(s.scene), a = new Audio(s.blob ? URL.createObjectURL(s.blob) : s.src || s.file);
       const pin = (pins.find((p) => p.s === s) || {}).el;
       if (sc && !(await sceneFree())) return;
       const me = (playing = { a, s, pin, sc });
@@ -346,7 +347,7 @@
       if (!sc) { const cap = $("caption"); cap.textContent = "🎧 " + name; cap.style.display = "block"; return; }
       wrap.style.display = "none";
       tb.innerHTML = `<span class="ti">🎧 ${esc(name)}</span><button class="ok">停</button>`; tb.querySelector(".ok").onclick = stopVoice; tb.style.display = "flex";
-      runScene(sc, { mode: "play", kid: !!s.kid, cues: s.cues || [], au: a });
+      runScene(sc, { mode: "play", kid: !!s.kid, cues: s.cues || [], caps: s.caps || null, au: a });
     }
     // 「回忆」菜单里，把有人讲过的也列出来
     async function memList() {
@@ -381,6 +382,7 @@
         const pos = mM[pl];
         if (!pos) continue;
         list.forEach((s, k) => {
+          if (sceneOf(s.scene)) return; // 有画面的在「回忆」「听故事」里放，院子里不挂牌子
           const el = document.createElement("div");
           el.className = "storypin"; el.textContent = "🎧"; el.title = s.title || placeName(pl);
           el.addEventListener("pointerdown", (e) => e.stopPropagation());

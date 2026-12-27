@@ -653,7 +653,7 @@
 
     /* ---------- 挡住视线的近处房子变淡；远近裁剪、雾跟着镜头高度走 ---------- */
     const ray = new zo(), hit = new w(); let far0 = 0;
-    const story = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].map((i) => document.getElementById(i));
+    const story = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5", "bStory6"].map((i) => document.getElementById(i));
     ticks.push(() => {
       const p = Le.position, inStory = X.show || story.some((b) => b && /播放中/.test(b.textContent));
       ray.ray.origin.copy(p); ray.ray.direction.copy(Rt.target).sub(p); const L = ray.ray.direction.length(); ray.ray.direction.normalize();
