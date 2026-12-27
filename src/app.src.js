@@ -24114,7 +24114,7 @@ void main() {
         t.fillStyle = "rgba(25,25,30,.22)";
         for (let a = 0; a < i; a += i / 6) t.fillRect(0, a, i, 3);
       }),
-    sh = og("#6c6f74", "#3a3c40"),
+    sh = og("#9a958c", "#5f5b55"), // 旧青瓦：晒了几十年，灰里发白
     eM = og("#ffffff", "#a9adb3"),
     zh = [],
     ag = new Bl();
@@ -27080,8 +27080,8 @@ diffuseColor.rgb *= mix(` +
       t
         ? `<div class="edrow"><input id="nm" value="${ch(e.name)}" placeholder="名字">
       ${n === "uncle" ? "" : '<button class="btn sm" data-a="l">↺ 左转</button><button class="btn sm" data-a="r">↻ 右转</button>'}
-      ${ai[n] ? "" : '<button class="btn sm" data-a="home">复位</button>'}${n === "uncle" ? "" : '<button class="btn sm warn" data-a="del">删除</button>'}</div>
-      <div class="hint">${n === "uncle" ? "按住大伯家的房子或地面拖动，整个院子连人带鸡鸭一起挪；里面的东西还可以单独拖。" : "按住它直接拖到别处，改动会自动保存在这台设备上。"}</div>`
+      ${ai[n] || n === "uncle" ? "" : '<button class="btn sm" data-a="home">复位</button>'}${n === "uncle" ? "" : '<button class="btn sm warn" data-a="del">删除</button>'}</div>
+      <div class="hint">${n === "uncle" ? "大伯家的位置照卫星图定好了，整个院子不能挪；里面的东西可以单独拖。" : "按住它直接拖到别处，改动会自动保存在这台设备上。"}</div>`
         : ""
     }
     <p>${ch(e.note)}</p>
@@ -27364,6 +27364,10 @@ diffuseColor.rgb *= mix(` +
       (n.stopPropagation(), n.preventDefault());
       let t = e.object.userData.id;
       $r(t);
+      if (t === "uncle") {
+        Zn("大伯家的位置照卫星图定好了，四周都有房子，整个院子不能再挪；里面的东西可以单独拖");
+        return;
+      }
       let i = gc(n.clientX, n.clientY);
       i && ((Rt.enabled = !1), (Ei = { id: t, p0: i, start: q[t].position.clone() }));
     },
@@ -27381,6 +27385,10 @@ diffuseColor.rgb *= mix(` +
   var Rg = () => {
     Ei &&
       (Ei.id === "uncle" && Tc(),
+      // 拖到村里别家的房子上：放不下，退回原处
+      window.__spotFree &&
+        !window.__spotFree(Ei.id) &&
+        (q[Ei.id].position.copy(Ei.start), Zn("这儿有房子，放不下")),
       _n(Ei.id),
       Vr(),
       (Ei = null),
@@ -27663,9 +27671,14 @@ diffuseColor.rgb *= mix(` +
       n = JSON.parse(Eh.get(Ag) || "null");
     } catch (e) {}
     if (n) {
+      // 大伯家的位置已经按卫星图定好，四周都盖了房子：以前拖动过的整体位置不再用，里面单独挪过的东西跟着退回来
       if (n.moved && n.moved.uncle) {
-        let e = n.moved.uncle;
-        (q.uncle.position.set(e.x, 0, e.z), Tc());
+        let e = n.moved.uncle,
+          i = (s, r) => s > -36 && s < 4 && r > 31 && r < 63;
+        delete n.moved.uncle;
+        for (let [s, r] of Object.entries(n.moved)) Xs(s) && ((r.x -= e.x), (r.z -= e.z));
+        for (let s of n.added || []) i(s.x - e.x, s.z - e.z) && ((s.x -= e.x), (s.z -= e.z));
+        Eh.set(Ag, JSON.stringify(n));
       }
       for (let [e, t] of Object.entries(n.moved || {}))
         q[e] &&

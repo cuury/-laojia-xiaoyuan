@@ -27,21 +27,54 @@
         mesh(mat) { const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("color", new Qe(col, 3)); g.setIndex(idx); return new B(g, mat); },
       };
     }
+    // 岁月感用的一张无缝花纹：红 = 大块斑驳，绿 = 细颗粒，蓝 = 裂缝。有缩略层，远看不闪
+    const AGE = (() => {
+      const N = LOW ? 256 : 512, c = document.createElement("canvas"); c.width = c.height = N; const x = c.getContext("2d"), im = x.createImageData(N, N), d = im.data, r = rnd(6021);
+      const lat = (n) => { const g = new Float32Array(n * n); for (let i = 0; i < n * n; i++) g[i] = r(); return (u, v) => { const a = u * n, b = v * n, i = Math.floor(a), j2 = Math.floor(b); let f = a - i, h = b - j2; f = f * f * (3 - 2 * f); h = h * h * (3 - 2 * h); const G = (p1, q1) => g[((q1 % n) + n) % n * n + ((p1 % n) + n) % n]; return (G(i, j2) * (1 - f) + G(i + 1, j2) * f) * (1 - h) + (G(i, j2 + 1) * (1 - f) + G(i + 1, j2 + 1) * f) * h; }; };
+      const A = [lat(5), lat(11), lat(23), lat(47), lat(97)], K = 9, cell = []; for (let i = 0; i < K * K; i++) cell.push([r(), r()]);
+      const w1 = lat(14), w2 = lat(14);
+      for (let j2 = 0; j2 < N; j2++) for (let i = 0; i < N; i++) {
+        const u = i / N, v = j2 / N, o = (j2 * N + i) * 4; const big = A[0](u, v) * 0.42 + A[1](u, v) * 0.28 + A[2](u, v) * 0.18 + A[3](u, v) * 0.12, fine = A[3](u, v) * 0.35 + A[4](u, v) * 0.4 + r() * 0.25;
+        const cu = (u + (w1(u, v) - 0.5) * 0.07) * K, cv = (v + (w2(u, v) - 0.5) * 0.07) * K, ci = Math.floor(cu), cj = Math.floor(cv); let f1 = 9, f2 = 9; for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const q = cell[(((cj + b) % K) + K) % K * K + (((ci + a) % K) + K) % K], e = Math.hypot(ci + a + q[0] - cu, cj + b + q[1] - cv); if (e < f1) { f2 = f1; f1 = e; } else if (e < f2) f2 = e; }
+        const crack = Math.max(0, 1 - (f2 - f1) / 0.035) * Math.max(0, Math.min(1, (A[1](u + 0.3, v + 0.6) - 0.34) * 5));
+        d[o] = Math.max(0, Math.min(255, (big - 0.5) * 420 + 128)); d[o + 1] = Math.max(0, Math.min(255, (fine - 0.5) * 380 + 128)); d[o + 2] = crack * 255; d[o + 3] = 255; }
+      x.putImageData(im, 0, 0); const t = new zs(c); t.wrapS = t.wrapT = ds; t.anisotropy = 8; t.colorSpace = ""; return { value: t };
+    })();
+    E.AGE = AGE;
     const kitMat = P(0xffffff, { vertexColors: true, roughness: 0.93 });
-    kitMat.onBeforeCompile = (sh) => { // 墙面有点深浅，雨水往下淌的痕迹；下雪屋顶白
-      sh.uniforms.uSn = kitMat.userData.uSn = kitMat.userData.uSn || { value: 0 }; sh.uniforms.uWet = E.ENVU.uWet;
+    kitMat.onBeforeCompile = (sh) => { // 旧房子的样子：墙皮斑驳、掉皮露砖、墙根返潮、雨水淌痕、补过的瓦、瓦上的苔；下雪屋顶白
+      sh.uniforms.uSn = kitMat.userData.uSn = kitMat.userData.uSn || { value: 0 }; sh.uniforms.uWet = E.ENVU.uWet; sh.uniforms.uAge = AGE;
       sh.vertexShader = "varying vec3 kP, kN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nkP = (modelMatrix * vec4(position,1.0)).xyz; kN = normalize(mat3(modelMatrix) * normal);");
-      sh.fragmentShader = `varying vec3 kP, kN; uniform float uSn, uWet;
-        float kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float kn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(kh(i),kh(i+vec2(1,0)),f.x),mix(kh(i+vec2(0,1)),kh(i+vec2(1,1)),f.x),f.y);}\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+      sh.fragmentShader = `varying vec3 kP, kN; uniform float uSn, uWet; uniform sampler2D uAge;
+        float kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+        vec3 brick(vec2 q, vec3 c, float fade) { float row = floor(q.y / 0.085); vec2 bq = vec2(q.x / 0.26 + 0.5 * mod(row, 2.0), q.y / 0.085), bf = abs(fract(bq) - 0.5); float fw = fwidth(q.x / 0.26) + fwidth(q.y / 0.085), ln2 = max(smoothstep(0.40, 0.46, bf.y), smoothstep(0.455, 0.48, bf.x)) * (1.0 - smoothstep(0.25, 1.0, fw)); float one = kh(floor(bq)); c *= mix(1.12, 0.84 + 0.5 * one, 1.0 - smoothstep(0.4, 1.4, fw)); c = mix(c, vec3(dot(c, vec3(0.4, 0.4, 0.2))) * vec3(1.05, 0.98, 0.9), 0.18 + 0.25 * step(0.8, one)); return mix(c, vec3(0.40, 0.37, 0.32), ln2 * 0.62 + fade); }\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
         { float v = 1.0 - abs(kN.y); vec2 kt2 = vec2(-kN.z, kN.x); float a = length(kt2) > 0.2 ? dot(kP.xz, normalize(kt2)) : kP.x + kP.z; // 顺着墙面量，斜着盖的房子砖也不变形
-          diffuseColor.rgb *= 0.86 + 0.22 * kn(vec2(a * 0.7, kP.y * 0.8));
-          diffuseColor.rgb *= 1.0 - v * 0.26 * smoothstep(0.55, 0.95, kn(vec2(a * 4.0, kP.y * 0.22)));
-          diffuseColor.rgb *= 1.0 - v * 0.3 * (1.0 - smoothstep(0.0, 0.9, kP.y));
-          if (kN.y > 0.3 && kN.y < 0.99 && uSn < 0.5) diffuseColor.rgb *= 0.86 + 0.2 * step(0.5, fract(a * 2.2 + kP.y * 0.0));
-          if (vColor.r > 0.2 && vColor.g > vColor.r * 0.25 && vColor.r > vColor.b * 2.2 && v > 0.8) { // 砖墙：砖缝（红门、对联、木窗不算）
-            float row = floor(kP.y / 0.085); vec2 bq = vec2(a / 0.26 + 0.5 * mod(row, 2.0), kP.y / 0.085); vec2 bf = abs(fract(bq) - 0.5);
-            float fw = fwidth(bq.y) + fwidth(bq.x); float ln2 = max(smoothstep(0.40, 0.46, bf.y), smoothstep(0.455, 0.48, bf.x)) * (1.0 - smoothstep(0.25, 1.0, fw));
-            diffuseColor.rgb *= 1.02 + 0.26 * kh(floor(bq)) * (1.0 - smoothstep(0.4, 1.4, fw)) + 0.0; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.38, 0.33), ln2 * 0.6); }
+          vec3 c = diffuseColor.rgb; float lum = dot(c, vec3(0.33)), sat = (max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b))) / max(0.02, max(c.r, max(c.g, c.b)));
+          vec2 W = v > 0.8 ? vec2(a, kP.y) : kP.xz; float old = 0.55 + 0.9 * texture2D(uAge, kP.xz * 0.0041 + 0.37).r; // 每一片新旧不一样
+          vec3 T1 = texture2D(uAge, W * 0.075 + kN.xz * 0.31).rgb, T2 = texture2D(uAge, W * 0.33 + 0.17).rgb;
+          if (v > 0.8 && lum > 0.045) {
+            bool isBrick = vColor.r > 0.2 && vColor.g > vColor.r * 0.25 && vColor.r > vColor.b * 2.2;
+            float run = texture2D(uAge, vec2(a * 0.62, kP.y * 0.035 + 0.4)).r; // 雨水顺墙淌的道子
+            float foot = 1.0 - smoothstep(0.05, 0.45 + 1.1 * T1.r * old, kP.y);  // 墙根返潮，上沿不齐
+            if (isBrick) { c = brick(vec2(a, kP.y), c, 0.0); c *= 0.78 + 0.42 * T1.r; c = mix(c, vec3(0.50, 0.45, 0.39), 0.42 * smoothstep(0.56, 0.8, T2.r * 0.6 + T1.r * 0.5) * (1.0 - smoothstep(0.3, 1.9, kP.y)) * old); // 返碱发白
+              c = mix(c, vec3(0.44, 0.42, 0.38), smoothstep(0.80, 0.84, T1.r + 0.14 * (T2.r - 0.5)) * 0.75); } // 抹过水泥的一块
+            else if (sat < 0.24 && lum > 0.16) { // 抹灰、刷白的墙
+              c *= 0.84 + 0.26 * T1.r + 0.08 * (T2.g - 0.5); c *= mix(vec3(1.0), vec3(0.94, 0.89, 0.78), 0.55 * smoothstep(0.35, 0.8, T2.r) * old);
+              float peel = T1.r * 0.62 + T2.r * 0.3 + 0.24 * (1.0 - smoothstep(0.2, 1.7, kP.y)) + 0.05 * (T2.g - 0.5), th = 0.86 - 0.1 * old; // 掉皮：越靠墙根越多
+              float hole = smoothstep(th, th + 0.012, peel), rim = smoothstep(th - 0.03, th, peel) * (1.0 - hole); c *= 1.0 - 0.22 * rim; c = mix(c, brick(vec2(a, kP.y), vec3(0.30, 0.135, 0.085), 0.1) * (0.8 + 0.4 * T2.r), hole);
+              c *= 1.0 - 0.5 * T2.b * (1.0 - hole) * smoothstep(0.4, 0.7, T1.r); }
+            else c *= 0.8 + 0.32 * T1.r;
+            c *= 1.0 - 0.34 * smoothstep(0.52, 0.86, run) * min(1.2, old); c = mix(c, c * vec3(0.52, 0.52, 0.44), foot * 0.72); }
+          else if (kN.y > 0.3) { // 屋顶、墙帽
+            if (kN.y < 0.99) { vec2 dn = normalize(kN.xz + 1e-5); float up = dot(kP.xz, dn) / max(0.2, kN.y); vec2 tl = vec2(a / 0.23, up / 0.34); float fw = fwidth(tl.x) + fwidth(tl.y), nr = (1.0 - smoothstep(0.5, 1.6, fw)) * step(lum, 0.6);
+              if (uSn < 0.5) { c *= mix(0.97, 0.80 + 0.24 * smoothstep(0.08, 0.5, abs(fract(tl.x) - 0.5) * 1.0 + 0.1), nr); c *= mix(1.0, (0.86 + 0.28 * kh(floor(tl))) * (1.0 - 0.3 * smoothstep(0.86, 0.98, fract(tl.y))), nr); }
+              c *= 0.80 + 0.42 * T1.r; c = mix(c, c * vec3(1.16, 1.06, 0.9), smoothstep(0.45, 0.75, T2.r) * 0.6); // 晒旧了发黄
+              c = mix(c, vec3(dot(c, vec3(0.36))) * vec3(1.32, 1.24, 1.1), smoothstep(0.74, 0.755, T1.r + 0.1 * (texture2D(uAge, floor(tl * vec2(0.25, 0.5)) * 0.13).r - 0.5)) * 0.55); // 换过瓦的一片，颜色不一样
+              c = mix(c, vec3(0.15, 0.165, 0.085), 0.5 * smoothstep(0.6, 0.82, T2.r * 0.7 + T2.g * 0.3) * smoothstep(0.5, 0.2, T1.r) * old); // 苔
+              c *= 1.0 - 0.2 * smoothstep(0.55, 0.85, texture2D(uAge, vec2(a * 0.4, up * 0.03)).r); }
+            else if (sat < 0.24) { c *= 0.76 + 0.36 * T1.r; c = mix(c, c * vec3(0.6, 0.58, 0.5), 0.75 * smoothstep(0.58, 0.72, T1.r * 0.55 + T2.r * 0.5)); c *= 1.0 - 0.6 * T2.b; float ring = abs(T1.r - 0.42); c *= 0.88 + 0.12 * smoothstep(0.0, 0.035, ring); } // 平顶：水渍、裂缝
+            else c *= 0.82 + 0.3 * T1.r; }
+          diffuseColor.rgb = c;
           diffuseColor.rgb *= 1.0 - uWet * (0.16 + 0.2 * smoothstep(0.1, 0.5, kN.y) + 0.12 * (1.0 - smoothstep(0.0, 1.2, kP.y)));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.86, 0.88, 0.91), uSn * smoothstep(0.35, 0.6, kN.y)); }`);
     };
