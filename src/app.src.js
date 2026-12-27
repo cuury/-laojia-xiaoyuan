@@ -8529,7 +8529,7 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 #ifdef USE_INSTANCING
 	mvPosition = instanceMatrix * mvPosition;
 #endif
-{ if (uEra > 0.0 && modelMatrix[3].x == 0.0 && modelMatrix[3].z == 0.0) { // 小时候：后来才盖的房子（连院墙、烟囱、窗里的灯）沉到地下
+{ if (uEra > 0.0 && abs(modelMatrix[3].x + uOrg.x) < 5e-5 && abs(modelMatrix[3].z + uOrg.y) < 5e-5) { // 小时候：后来才盖的房子（连院墙、烟囱、窗里的灯）沉到地下
 	#ifdef USE_INSTANCING
 		vec2 eP = instanceMatrix[3].xz;
 	#else
@@ -8537,10 +8537,15 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 	#endif
 		if (eB(eP, vec4(117.45, -29.45, 63.15, 19.75), vec2(1.0000, 0.0000)) || eB(eP, vec4(163.60, 14.45, 22.40, 20.05), vec2(1.0000, 0.0000)) || eB(eP, vec4(126.10, 9.50, 2.75, 5.40), vec2(1.0000, 0.0000)) || eB(eP, vec4(90.50, 4.90, 6.00, 10.70), vec2(1.0000, 0.0000)) || eB(eP, vec4(125.20, 61.40, 15.90, 9.60), vec2(0.7071, -0.7071)) || eB(eP, vec4(-46.70, -20.20, 8.80, 10.90), vec2(1.0000, 0.0000)) || eB(eP, vec4(107.50, -59.35, 47.50, 10.35), vec2(1.0000, 0.0000)) || eB(eP, vec4(101.00, -79.75, 40.00, 10.15), vec2(1.0000, 0.0000)) || eB(eP, vec4(99.00, -96.60, 27.00, 6.80), vec2(1.0000, 0.0000))) mvPosition.y = uEra < 1.0 ? mvPosition.y - 13.0 * uEra : -6.0;
 	}
-	vec4 hP = modelMatrix * mvPosition;
+	vec4 hP = modelMatrix * mvPosition; hP.xz += uOrg; // uOrg：眼下这块场子的原点在咱村坐标里的位置（在姥爷家那边时不是 0）
 	mvPosition = modelViewMatrix * mvPosition;
+	#ifndef NOHILL
 	float hT = clamp((-235.0 - hP.x) / 205.0, 0.0, 1.0), hD = clamp((-66.0 - hP.x) / 56.0, 0.0, 1.0);
-	if (hD > 0.0 && hP.y > -6.0 && uEra > -0.5) mvPosition.xyz += viewMatrix[1].xyz * (8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD));
+	if (hD > 0.0 && hP.y > -6.0 && hP.z > -595.0) mvPosition.xyz += viewMatrix[1].xyz * smoothstep(-595.0, -425.0, hP.z) * (8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD));
+	// 水渠上的拱桥中间高：从桥上过的人、牲口跟着抬起来（数跟 village.js 里 BRG 一致）
+	vec2 bQ = hP.xz - vec2(169.327, -1133.858); float bU = dot(bQ, vec2(0.8467, -0.5321)) / 19.5;
+	if (abs(bU) < 1.0 && abs(dot(bQ, vec2(0.5321, 0.8467))) < 1.9 && hP.y > -0.25) mvPosition.xyz += viewMatrix[1].xyz * 1.7 * (1.0 - bU * bU);
+	#endif
 }
 gl_Position = projectionMatrix * mvPosition;`,
     y_ = `#ifdef DITHERING
@@ -13238,7 +13243,7 @@ precision ` +
           t.logarithmicDepthBuffer ? "#define USE_LOGDEPTHBUF" : "",
           t.logarithmicDepthBuffer && t.rendererExtensionFragDepth ? "#define USE_LOGDEPTHBUF_EXT" : "",
           "uniform mat4 modelMatrix;",
-          "uniform float uEra;",
+          "uniform float uEra; uniform vec2 uOrg;",
           "bool eB(vec2 p, vec4 b, vec2 r) { vec2 d = p - b.xy; return abs(d.x * r.x - d.y * r.y) < b.z && abs(d.x * r.y + d.y * r.x) < b.w; }",
           "uniform mat4 modelViewMatrix;",
           "uniform mat4 projectionMatrix;",
@@ -17876,7 +17881,8 @@ void main() {
             Sn.setValue(O, "modelViewMatrix", K.modelViewMatrix),
             Sn.setValue(O, "normalMatrix", K.normalMatrix),
             Sn.setValue(O, "modelMatrix", K.matrixWorld),
-            Sn.setValue(O, "uEra", window.__pl ? -1 : window.__era || 0),
+            Sn.setValue(O, "uEra", window.__era || 0),
+            Sn.setValue(O, "uOrg", window.__org || (window.__org = [0, 0])),
             te.isShaderMaterial || te.isRawShaderMaterial)
           ) {
             let ui = te.uniformsGroups;

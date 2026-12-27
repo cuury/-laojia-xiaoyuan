@@ -76,7 +76,7 @@
     const fieldMats = [0, 1, 2, 3].map((k) => P(0xffffff, { map: k === 1 ? speckTex : rowsTex, roughness: 1 }));
     {
       const geos = [[], [], [], []];
-      for (let x = -1080; x < 1090; x += 0) { // 底板外面、往远山去的大田；里面的照卫星图做在 village.js 里
+      for (let x = 0; x < 0; x += 0) { // 大田都在 laoye.js 里画（两个村子连成一片）
         const w = 60 + R() * 70;
         for (let z = -820; z < 1340; z += 0) {
           const d = 36 + R() * 50;
@@ -239,15 +239,16 @@
         }
       }
       // 田埂上零星的树和小树林
-      for (let i = 0; i < (LOW ? 60 : 140); i++) {
-        const a = R() * 6.28, r = 760 + R() * 300;
-        const x = HX + Math.cos(a) * r, z = HZ + Math.sin(a) * r;
+      for (let i = 0; i < (LOW ? 90 : 220); i++) {
+        const a = R() * 6.28, r = 760 + R() * 1500;
+        const x = HX + Math.cos(a) * r, z = HZ - 500 + Math.sin(a) * r;
         if (inCore(x, z, 4)) continue;
         const grove = R() < 0.3 ? 5 : 1;
         for (let k = 0; k < grove; k++) pts.push([x + (R() - 0.5) * 12, z + (R() - 0.5) * 12, R() < 0.2 ? 2 : 1]);
       }
       const onExt = (x, z) => VIL.RE.some((r) => { for (let i = 2; i < r.length; i++) { const a = r[i - 1], b = r[i], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r[0] / 2 + 1.6) return true; } return false; }); // 接到远处的路上不长树
-      const keep = pts.filter(([x, z]) => !inCore(x, z, 2) && !onExt(x, z));
+      for (const [vx, vz, vr] of VIL3.VS) for (let k = 0; k < (LOW ? 12 : 26); k++) { const a = R() * 6.28, d = Math.sqrt(R()) * vr * 1.1; pts.push([vx + Math.cos(a) * d, vz + Math.sin(a) * d, R() < 0.1 ? 2 : 1]); } // 远处别的庄子
+      const keep = pts.filter(([x, z]) => !VIL.inQuad(VIL3.P, x, z, -4) && !onExt(x, z)); // 大底板里面的照卫星图另做
       const n = keep.length;
       const trunkG = new ce(0.12, 0.2, 1, 5);
       trunkG.translate(0, 0.5, 0);

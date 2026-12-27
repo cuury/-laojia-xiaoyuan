@@ -44,7 +44,7 @@
     const kitMat = P(0xffffff, { vertexColors: true, roughness: 0.93 });
     kitMat.onBeforeCompile = (sh) => { // 旧房子的样子：墙皮斑驳、掉皮露砖、墙根返潮、雨水淌痕、补过的瓦、瓦上的苔；下雪屋顶白
       sh.uniforms.uSn = kitMat.userData.uSn = kitMat.userData.uSn || { value: 0 }; sh.uniforms.uWet = E.ENVU.uWet; sh.uniforms.uAge = AGE;
-      sh.vertexShader = "varying vec3 kP, kN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nkP = (modelMatrix * vec4(position,1.0)).xyz; kN = normalize(mat3(modelMatrix) * normal);");
+      sh.vertexShader = "varying vec3 kP, kN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nkP = (modelMatrix * vec4(position,1.0)).xyz + vec3(uOrg.x, 0.0, uOrg.y); kN = normalize(mat3(modelMatrix) * normal);");
       sh.fragmentShader = `varying vec3 kP, kN; uniform float uSn, uWet; uniform sampler2D uAge;
         float kh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
         vec3 brick(vec2 q, vec3 c, float fade) { float row = floor(q.y / 0.085); vec2 bq = vec2(q.x / 0.26 + 0.5 * mod(row, 2.0), q.y / 0.085), bf = abs(fract(bq) - 0.5); float fw = fwidth(q.x / 0.26) + fwidth(q.y / 0.085), ln2 = max(smoothstep(0.40, 0.46, bf.y), smoothstep(0.455, 0.48, bf.x)) * (1.0 - smoothstep(0.25, 1.0, fw)); float one = kh(floor(bq)); c *= mix(1.12, 0.84 + 0.5 * one, 1.0 - smoothstep(0.4, 1.4, fw)); c = mix(c, vec3(dot(c, vec3(0.4, 0.4, 0.2))) * vec3(1.05, 0.98, 0.9), 0.18 + 0.25 * step(0.8, one)); return mix(c, vec3(0.40, 0.37, 0.32), ln2 * 0.62 + fade); }\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
@@ -133,8 +133,8 @@
     // 村子：照卫星图盖（village.js）
     E.noBd(); [...Bd.children].forEach((c) => Bd.remove(c));
     { const a = st(31.75), old = [[-11, -1.2, -1.5, 8.5], [a + 1.5, a + 11, 0, 9], [a + 1.5, a + 10, 13, 25], [17, 29, 30.5, 38], [-6, 7, -21, -13], [13, 25, -21, -13], [31, 43, -21, -13]]; for (let i = yn.length - 1; i >= 0; i--) if (old.some((o) => o.every((v, k) => Math.abs(v - yn[i][k]) < 0.02))) yn.splice(i, 1); }
-    const TG = [], ticksG = { push: (f) => { ticks.push(f); TG.push(f); } }; // TG：去了姥爷家也要跑的
-    const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, ticksG, onSeason, rnd, hx, VIL });
+    const TG = [], TA = [], ticksG = { push: (f) => { ticks.push(f); TG.push(f); } }; // TG：去了姥爷家也要跑的；TA：天色、灯，站在哪边都跑
+    const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, ticksG, ticksA: TA, onSeason, rnd, hx, VIL });
     const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx, VIL });
     buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat, VIL });
     buildEra({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx });
@@ -157,7 +157,7 @@
       const prev = m.onBeforeCompile;
       m.onBeforeCompile = (sh, r) => {
         prev && prev(sh, r); Object.assign(sh.uniforms, GU);
-        sh.vertexShader = "varying vec3 gP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ngP = (modelMatrix * vec4(position,1.0)).xyz;");
+        sh.vertexShader = "varying vec3 gP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ngP = (modelMatrix * vec4(position,1.0)).xyz + vec3(uOrg.x, 0.0, uOrg.y);");
         sh.fragmentShader = "varying vec3 gP; uniform vec3 uG; uniform float uGa, uSnG;\n" + YARDS + `
           float gh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float gn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(gh(i),gh(i+vec2(1,0)),f.x),mix(gh(i+vec2(0,1)),gh(i+vec2(1,1)),f.x),f.y);}
           float fb(vec2 p){return gn(p)*0.5+gn(p*2.1+3.1)*0.3+gn(p*4.3+7.7)*0.2;}\n` + sh.fragmentShader
@@ -182,7 +182,7 @@
 
     /* ---------- 院子外面：一块块庄稼地、田埂、野草 ---------- */
     const buildFields = ({ VIL, VG, PL = 0, ROOT = Ae, onSeason }) => {
-      const FIELDS = new nt(); ROOT.add(FIELDS);
+      const FIELDS = new nt(); FIELDS.name = "fields"; ROOT.add(FIELDS);
       const r = rnd(909);
       // 田按卫星图上的位置：麦田/菜地种 0 号，翻过的地一半种 0 号一半种 1 号，荒地长草
       const plots = [[], []], wild = []; let bk = 0;
@@ -512,7 +512,8 @@
     ticks.push(() => LfUp());
     window.__dbg = { Dr, Rr, IM, free: Wr, hard: (x, z) => isWall(x, z), Sh: (x, z) => Sh(x, z), WALL, VG, grid: wt, wd, yn, tr, door: (i) => Hb(tr[i]), get zo() { return Zo || GO; }, go: (x, z) => FM(new w(x, 0, z), false), get room() { return wi; } };
     let err = 0; const prev = __extraTick;
-    __extraTick = (dt) => { prev && prev(dt); for (const f of window.__pl ? P2.ticks() : ticks) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };
-    const P2 = buildPlace({ E, X, LOW, Kit, kitMat, litGeo, rnd, hx, VG, LIFE, TG, buildFields });
+    const run9 = (l, dt) => { for (const f of l) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };
+    __extraTick = (dt) => { prev && prev(dt); run9(P2.pre, dt); run9(window.__pl ? P2.ticks() : ticks, dt); run9(P2.post, dt); };
+    const P2 = buildPlace({ E, X, LOW, Kit, kitMat, litGeo, rnd, hx, VG, LIFE, TG, TA, buildFields });
     bn.value = 9.6; bi(9.6); Ms("晴"); hi("autumn"); Ti && !qt && Fd(); VG.intro();
   }
