@@ -201,5 +201,5 @@
 
     const all = [...TG, ...T2]; let n2 = T2.length;
     const api = { S2, S3, pre, post, ticks: () => { if (T2.length !== n2) { n2 = T2.length; all.length = 0; all.push(...TG, ...T2); } return all; }, go, frame, more, grass, get on() { return on; }, get trip() { return TR; }, get b() { return { V: V2, L: L2 }; }, V3, HOMEG, HOMEV, ROOT, WORLD, MIDG, EYE, OVER, ALL, way, WT };
-    window.__laoye = api; api.V = VIL2; return api;
+    window.__laoye = api; api.V = VIL2; api.home = () => { if (TR) done(); if (!on) return; frame(false); const [c, t9] = HOMEV0(); Le.position.copy(c); Rt.target.copy(t9); hn = null; Le.lookAt(Rt.target); Le.updateMatrixWorld(); }; return api;
   }

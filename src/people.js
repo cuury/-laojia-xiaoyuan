@@ -421,7 +421,7 @@
       const old = p.look.old ? 0.1 : 0;
       e1.set(0, -sway * 0.1, -old); m2.makeRotationFromEuler(e1); m2.scale(v1.set(1 + breath * 1.6, 1 + breath * 0.3, 1 + breath * 0.8)); m1.multiplyMatrices(U, m2);
       setBone(p, BN.chest, m1, 0, 0.82, 0);
-      const chestM = legM.copy(m1);
+      const chestM = legM.copy(m1); if (p.cm) p.cm.copy(m1);
       // 头：呼吸、东张西望、说话时点头，走近了看你
       p.lookT -= dt; if (p.lookT < 0) { p.lookT = 1.5 + Math.random() * 4; p.ty = (Math.random() - 0.5) * (p.walk > 0.3 ? 0.3 : 1.1); p.tp = (Math.random() - 0.4) * 0.18; }
       let ty = p.ty, tp = p.tp - bend * 0.35 - old * 0.6;

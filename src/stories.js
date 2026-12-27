@@ -18,6 +18,7 @@
       { id: "grain", ic: "🚜", n: "爸爸开拖拉机拉粮食", kn: "爷爷开拖拉机", place: "yard", pages: 4, run: () => $M() },
       { id: "newyear", ic: "🧨", n: "过年", kn: "过年", place: "main", pages: 9, run: () => Vb() },
       { id: "candy", ic: "🍬", n: "买糖", kn: "爸爸买糖", place: "road", pages: 7, run: () => window.__candy.play() },
+      { id: "dung", ic: "💥", n: "鞭炮炸牛粪", kn: "鞭炮炸牛粪", place: "road", pages: 6, run: () => window.__dung.play() },
       { id: "mill", ic: "🌾", n: "打麦场", kn: "打麦场", place: "mill", pages: 8, run: () => window.__eraX.play() },
     ];
     const sceneOf = (id) => SCENES.find((x) => x.id === id);
@@ -25,7 +26,7 @@
     const kidSay = (t) => t.replace(/哥哥妹妹|爸爸妈妈|大伯家|哥哥|妹妹|爸爸|妈妈/g, (m) => ({ 哥哥妹妹: "爸爸和姑姑", 爸爸妈妈: "爷爷奶奶", 大伯家: "爸爸的大伯家", 哥哥: "爸爸", 妹妹: "姑姑", 爸爸: "爷爷", 妈妈: "奶奶" })[m]);
     PG.say = kidSay;
     const esc = (t) => String(t || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/"/g, "&quot;");
-    const recName = (r) => { const x = sceneOf(r.scene); return r.title || (x ? (r.kid ? x.kn : x.n) : placeName(r.place)); };
+    const recName = (r) => { const x = sceneOf(r.scene); return r.title || (x ? (r.kid ? x.kn : x.n) : r.kid && (!r.place || r.place === "all") ? "新故事" : placeName(r.place)); };
     const SITE = "https://cuury.github.io/-laojia-xiaoyuan/";
     const placeName = (id) => (PLACES.find((p) => p[0] === id) || [id, (Zs[id] && Zs[id].name) || id])[1];
     const LS = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} };
@@ -128,13 +129,16 @@
     let sceneDone = Promise.resolve();
     const sceneBusy = () => Lr || Ur || Hr || Qo || Mai || (window.__play2 && __play2.GAME && __play2.GAME.busy) || (window.__x && __x.show);
     function runScene(sc, o) {
-      try { qt && ws(false); Kt && $("bEdit").click(); } catch (e) {}
+      try { qt && ws(false); Kt && $("bEdit").click(); window.__laoye && __laoye.home(); } catch (e) {} // 人在姥爷家的时候，先回到咱家再放
       Object.assign(PG, { i: 0, q: 0, res: null, cues: [], au: null, kid: false, fast: false, caps: null, cap: "" }, o);
       document.body.classList.add("telling");
       return (sceneDone = Promise.resolve(sc.run()).catch((e) => console.warn("scene", e && e.stack)).then(() => { PG.mode = null; PG.kid = false; PG.fast = false; PG.au = null; PG.caps = null; }));
     }
     // 上一段画面还没收完尾，就等它一下（会快进，一两秒）
-    async function sceneFree() { if (PG.mode) { PG.mode = "skip"; await sceneDone; } if (sceneBusy()) { toastMsg("正在放别的，等放完再来"); return false; } return true; }
+    async function sceneFree() {
+      if (PG.mode) { PG.mode = "skip"; await sceneDone; }
+      if (sceneBusy() && !(window.__x && __x.show)) { PG.mode = "skip"; for (let i = 0; i < 120 && sceneBusy(); i++) await new Promise((r) => setTimeout(r, 100)); PG.mode = null; PG.fast = false; } // 正放着回忆：快进收掉，别在后面演
+      if (sceneBusy()) { toastMsg("正在放别的，等放完再来"); return false; } return true; }
     function tellBar(sc) {
       tb.innerHTML = `<span class="dot"></span><span class="tm">0:00</span><button class="nx"></button><button class="ok">讲完了</button>`;
       const nx = tb.querySelector(".nx"), ok = tb.querySelector(".ok");
@@ -146,7 +150,7 @@
     const barOff = () => { tb.style.display = "none"; document.body.classList.remove("telling"); };
 
     // ---------- 录音 ----------
-    const R = { state: "idle", place: LS("tell.place") || "all", who: LS("tell.who") || "", note: "", kid: LS("tell.kid") === "1", scene: LS("tell.scene") || "", title: "", cues: [], blob: null, url: null, t0: 0, dur: 0, timer: 0, rec: null, stream: null, an: null, raf: 0 };
+    const R = { state: "idle", place: LS("tell.place") || "all", who: LS("tell.who") || "", note: "", kid: LS("tell.kid") === "1", scene: "", pic: false, title: "", cues: [], blob: null, url: null, t0: 0, dur: 0, timer: 0, rec: null, stream: null, an: null, raf: 0 };
     if (R.who.includes(KID)) { R.who = ""; LS("tell.who", ""); R.kid = true; LS("tell.kid", "1"); }
     const whoName = () => (R.kid ? KID : R.who);
     const sync = () => { if (R.saved && R.state === "done") { Object.assign(R.saved, { place: R.place, who: whoName(), kid: R.kid, title: R.scene ? "" : R.title }); DB.put(R.saved); } };
@@ -159,8 +163,8 @@
     const stamp = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, "0")}${String(d.getDate()).padStart(2, "0")}-${String(d.getHours()).padStart(2, "0")}${String(d.getMinutes()).padStart(2, "0")}`;
 
     async function startRec() {
-      const sc = sceneOf(R.scene);
-      if (sc && !(await sceneFree())) return;
+      const sc = sceneOf(R.scene), pic = sc && R.pic; // 平时讲的时候画面不动；自己点了「看着画面讲」才一页一页放
+      if (!(await sceneFree())) return;
       stopVoice();
       try {
         R.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -187,7 +191,7 @@
       };
       R.rec.start(1000);
       R.state = "rec"; R.t0 = performance.now(); R.dur = 0; R.cues = [];
-      if (sc) { wrap.style.display = "none"; runScene(sc, { mode: "tell", kid: R.kid }); tellBar(sc); }
+      if (pic) { wrap.style.display = "none"; runScene(sc, { mode: "tell", kid: R.kid }); tellBar(sc); }
       // 音量圈：说话时红按钮外面的圈会跳
       try {
         const ac = new (window.AudioContext || window.webkitAudioContext)();
@@ -198,10 +202,10 @@
       const tick = () => {
         if (R.state !== "rec") return;
         R.dur = (performance.now() - R.t0) / 1000;
-        const c = sc ? tb.querySelector(".tm") : body.querySelector(".clock"); c && (c.textContent = fmt(R.dur));
-        const b = sc ? tb.querySelector(".dot") : body.querySelector(".big");
-        if (sc) { const nx = tb.querySelector(".nx"); nx && nx.classList.toggle("rdy", !!PG.res); }
-        if (b && R.an) { R.an.an.getByteTimeDomainData(R.an.buf); let m = 0; for (const v of R.an.buf) m = Math.max(m, Math.abs(v - 128)); b.style.boxShadow = `0 0 0 ${sc ? 2 + Math.min(9, m * 0.2) : 4 + Math.min(30, m * 0.6)}px rgba(200,56,44,.28)`; }
+        const c = pic ? tb.querySelector(".tm") : body.querySelector(".clock"); c && (c.textContent = fmt(R.dur));
+        const b = pic ? tb.querySelector(".dot") : body.querySelector(".big");
+        if (pic) { const nx = tb.querySelector(".nx"); nx && nx.classList.toggle("rdy", !!PG.res); }
+        if (b && R.an) { R.an.an.getByteTimeDomainData(R.an.buf); let m = 0; for (const v of R.an.buf) m = Math.max(m, Math.abs(v - 128)); b.style.boxShadow = `0 0 0 ${pic ? 2 + Math.min(9, m * 0.2) : 4 + Math.min(30, m * 0.6)}px rgba(200,56,44,.28)`; }
         R.raf = requestAnimationFrame(tick);
       };
       tick();
@@ -263,17 +267,19 @@
         return;
       }
       const rec = R.state === "rec", done = R.state === "done" && R.url, lock = done && R.saved && R.saved.scene;
-      const cards = `<div class="cards">${SCENES.map((x) => `<button class="card${x.id === R.scene ? " on" : ""}" data-s="${x.id}"><i>${x.ic}</i>${R.kid ? x.kn : x.n}</button>`).join("")}${R.kid ? `<button class="card${R.scene ? "" : " on"}" data-s=""><i>✨</i>别的故事</button>` : ""}</div>`;
+      const cards = `<div class="cards">${R.kid ? `<button class="card${R.scene ? "" : " on"}" data-s=""><i>✨</i>新故事</button>` : ""}${SCENES.map((x) => `<button class="card${x.id === R.scene ? " on" : ""}" data-s="${x.id}"><i>${x.ic}</i>${R.kid ? x.kn : x.n}</button>`).join("")}</div>`;
       const chips = `<div class="chips">${PLACES.map(([id, n]) => `<button class="chip${(!R.scene || R.kid) && id === R.place ? " on" : ""}" data-p="${id}">${n}</button>`).join("")}</div>`;
-      const pick = done ? "" : `
+      const mode = R.scene ? `<h3>讲的时候</h3><div class="chips"><button class="chip${R.pic ? "" : " on"}" data-v="0">画面不动，安心讲</button><button class="chip${R.pic ? " on" : ""}" data-v="1">看着画面讲</button></div>` : "";
+      const now9 = R.scene ? (R.kid ? sceneOf(R.scene).kn : sceneOf(R.scene).n) : R.title || (R.kid ? "" : placeName(R.place));
+      const pick = done ? "" : rec ? `<h3 style="font-size:19px;color:#2b2722;text-align:center;margin:26px 0 10px">${esc(whoName() || "家里人")}${now9 ? "讲：" + esc(now9) : "在讲故事"}</h3>` : `
         <h3>谁来讲？</h3>
         <div class="chips"><button class="chip kid${R.kid ? " on" : ""}" data-k="1">👧 ${KID}</button><button class="chip kid${R.kid ? "" : " on"}" data-k="0">家里人</button></div>
         ${R.kid ? `<h3>讲哪个故事？</h3>${cards}
-          ${R.scene ? `<p class="note" style="margin:8px 0 0">画面里的哥哥就是小时候的爸爸，妹妹是姑姑，还有爷爷奶奶。</p>`
+          ${R.scene ? `<p class="note" style="margin:8px 0 0">画面里的哥哥就是小时候的爸爸，妹妹是姑姑，还有爷爷奶奶。</p>${mode}`
             : `<h3>故事叫什么名字？</h3><input id="tTitle" placeholder="写个名字，也可以不写" value="${esc(R.title)}"><h3>在哪儿发生的？</h3>${chips}`}`
           : `<h3>你是谁？</h3><input id="tWho" placeholder="比如：妈妈、大伯、姐姐" value="${esc(R.who)}">
-          <h3>讲的是哪里？</h3>${chips}<h3>或者看着画面讲</h3>${cards}`}`;
-      const tip = rec ? "正在录… 慢慢说，想到哪说到哪，说多久都行" : done ? "录好了，可以先听一遍" : R.scene ? "画面一页一页放，讲完一页点一下「翻页」" : R.kid ? "爸爸给你讲过的，你来讲一遍" : "说说那时候这里是什么样，谁在干什么，发生过什么事";
+          <h3>讲的是哪里？</h3>${chips}<h3>或者讲「回忆」里的一段</h3>${cards}${mode}`}`;
+      const tip = rec ? "正在录… 慢慢说，想到哪说到哪，说多久都行" : done ? "录好了，可以先听一遍" : R.scene && R.pic ? "画面一页一页放，讲完一页点一下「翻页」" : R.kid ? "爸爸给你讲过的，你来讲一遍" : "说说那时候这里是什么样，谁在干什么，发生过什么事";
       body.innerHTML = `${pick}
         ${done ? `<h3 style="font-size:17px;color:#2b2722;text-align:center;margin-top:18px">${esc(whoName() || "家里人")}讲：${esc(recName(R.saved))}</h3>` : ""}
         <div class="rec">
@@ -281,16 +287,17 @@
           <div class="clock">${rec || done ? fmt(R.dur) : "0:00"}</div>
           <div class="say">${tip}</div>
         </div>
-        ${done ? `${lock ? `<div class="row"><button class="act go" id="tSee">▶ 看着画面听一遍</button></div>` : `<audio controls src="${R.url}"></audio>`}
+        ${done ? `<audio controls src="${R.url}"></audio>${lock ? `<div class="row"><button class="act go" id="tSee">▶ 配上画面听一遍</button></div>` : ""}
           <h3>想加一句说明吗？（可以不写）</h3><input id="tNote" placeholder="比如：烧锅做饭、喂猪" value="${esc(R.note)}">
           <div class="row"><button class="act" id="tAgain">重新录</button><button class="act" id="tMore">再讲一个</button></div>
           <div class="row"><button class="act${lock ? "" : " go"}" id="tSend">${PC ? "存成文件" : "用微信发出去"}</button></div>` : ""}
         <div id="tList"></div>
         <p class="note" style="padding-bottom:40px">录音存在这台${/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? "手机" : "电脑"}上，在「听故事」里随时能听。想放进模型让全家都听到，点「${PC ? "存成文件" : "用微信发出去"}」发给做模型的人。</p>`;
       const on = (sel, f) => body.querySelectorAll(sel).forEach((c) => (c.onclick = () => f(c)));
-      on("[data-k]", (c) => { R.kid = c.dataset.k === "1"; LS("tell.kid", R.kid ? "1" : "0"); if (R.kid && !R.scene && !R.title) R.scene = "snake"; if (!R.kid) R.scene = ""; render(); });
-      on("[data-s]", (c) => { R.scene = c.dataset.s === R.scene && !R.kid ? "" : c.dataset.s; LS("tell.scene", R.scene); render(); });
-      on("[data-p]", (c) => { R.place = c.dataset.p; if (!R.kid) { R.scene = ""; LS("tell.scene", ""); } LS("tell.place", R.place); sync(); render(); });
+      on("[data-k]", (c) => { R.kid = c.dataset.k === "1"; LS("tell.kid", R.kid ? "1" : "0"); R.scene = ""; R.pic = false; render(); });
+      on("[data-v]", (c) => { R.pic = c.dataset.v === "1"; render(); });
+      on("[data-s]", (c) => { R.scene = c.dataset.s === R.scene && !R.kid ? "" : c.dataset.s; R.pic = false; render(); });
+      on("[data-p]", (c) => { R.place = c.dataset.p; if (!R.kid) R.scene = ""; LS("tell.place", R.place); sync(); render(); });
       const who = body.querySelector("#tWho"), title = body.querySelector("#tTitle");
       who && (who.oninput = () => { R.who = who.value.trim(); LS("tell.who", R.who); sync(); });
       title && (title.oninput = () => { R.title = title.value.trim(); sync(); });
@@ -299,7 +306,7 @@
       note && (note.oninput = () => { R.note = note.value.trim(); if (R.saved) { R.saved.note = R.note; DB.put(R.saved); } });
       const fresh = () => { stopVoice(); R.state = "idle"; R.saved = null; R.note = ""; render(); };
       on("#tAgain", () => { if (R.saved && !R.saved.sent) DB.del(R.saved.id).then(memList); fresh(); });
-      on("#tMore", () => { R.title = ""; fresh(); });
+      on("#tMore", () => { R.title = ""; R.scene = ""; R.pic = false; fresh(); });
       on("#tSee", () => R.saved && play(R.saved, true));
       const sendB = body.querySelector("#tSend");
       sendB && (sendB.onclick = () => R.saved && send(R.saved));
@@ -307,6 +314,7 @@
       const list = (await DB.all()).sort((a, b) => (a.when < b.when ? 1 : -1));
       const box = body.querySelector("#tList");
       if (!box || !list.length) return;
+      if (R.state === "rec") { box.innerHTML = ""; return; } // 正在讲，别的都收起来
       box.innerHTML = `<h3>录过的（${list.length} 段）</h3>` + list.map((r) => `
         <div class="item" data-id="${r.id}"><b>${esc(recName(r))}</b> · ${esc(r.who || "家里人")} · ${fmt(r.dur || 0)} · ${new Date(r.when).toLocaleDateString()} ${r.sent ? "· <span style='color:#2f7a3c'>已发</span>" : "· <span style='color:#b8352b'>还没发</span>"}
           ${r.note ? `<div>${esc(r.note)}</div>` : ""}
@@ -347,7 +355,7 @@
       if (!sc) { const cap = $("caption"); cap.textContent = "🎧 " + name; cap.style.display = "block"; return; }
       wrap.style.display = "none";
       tb.innerHTML = `<span class="ti">🎧 ${esc(name)}</span><button class="ok">停</button>`; tb.querySelector(".ok").onclick = stopVoice; tb.style.display = "flex";
-      runScene(sc, { mode: "play", kid: !!s.kid, cues: s.cues || [], caps: s.caps || null, au: a });
+      runScene(sc, { mode: "play", kid: !!s.kid, cues: s.cues && s.cues.length ? s.cues : s.dur ? Array.from({ length: sc.pages - 1 }, (_, i) => +(((i + 1) * s.dur) / sc.pages).toFixed(1)) : [], caps: s.caps || null, au: a });
     }
     // 「回忆」菜单里，把有人讲过的也列出来
     async function memList() {
