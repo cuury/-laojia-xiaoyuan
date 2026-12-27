@@ -47,6 +47,7 @@ DIRT['UNC']=True; ROADM=ROADS.buffer(.5)
 hs=[]; src=[]
 GONE=30                                  # 删掉过一栋，后面的编号照旧（屋顶是按编号挑的）
 for i,(x,z,L,W0,a,rf,fl2,*ex_) in enumerate(list(g.H)+g.H25):
+    if rf=='x': continue                # 后来核实没有的
     x,z=T((x,z)); u=((i+(i>=GONE))*7919%97)/97
     if rf=='f' and not ex_: rf='f' if u<.45 else 'g'
     # 大伯家院子正压着的那几间不要（那几间本来就是大伯家自己的房子）
@@ -79,11 +80,31 @@ drop={s[1] for s in sh if s[0]>9}; hs=[a for a,s in zip(hs,src) if s[2] not in d
 src=[s for s in src if s[2] not in drop]
 # 小房子（厨房、偏房、猪圈、棚子）：跟着旁边的大房子挪，放不下的不要
 HERE=os.path.dirname(os.path.abspath(__file__)); AU=json.load(open(os.path.join(HERE,'auto10.json'))); HX=json.load(open(os.path.join(HERE,'hx10.json')))
+# 楼房临着水泥路的那一面：门前到路边是一整片水泥地，不会有小房子
+CONC=unary_union([LineString(CC[k]).buffer(CW[k]/2,cap_style=2) for k in CC if not DIRT.get(k,False)])
+FRONT=[]
+for i,h in enumerate(hs):
+    if h[6]<2: continue
+    c,s_=math.cos(h[4]),math.sin(h[4]); wp=lambda u,v:(h[0]+c*u+s_*v,h[1]-s_*u+c*v)
+    for sg in(1,-1):
+        ds=[]
+        for u in(-.42,0,.42):
+            q=LineString([wp(u*h[2],sg*h[3]/2),wp(u*h[2],sg*(h[3]/2+13))]).intersection(CONC)
+            if q.is_empty: break
+            ds.append(Point(wp(u*h[2],sg*h[3]/2)).distance(q))
+        if len(ds)<3 or max(ds)-min(ds)>3.6 or min(ds)<1.2: continue
+        d=max(ds)+.15; ctr=wp(0,sg*(h[3]/2+d/2-.1)); P=Polygon(corners(*ctr,h[2],d+.2,h[4]))
+        if any(j!=i and P.intersection(Polygon(corners(*b[:5]))).area>1 for j,b in enumerate(hs) if abs(b[0]-h[0])+abs(b[1]-h[1])<50): continue
+        FRONT.append([i,sg,P])
+FZ=unary_union([f[2] for f in FRONT]); nf=0
 def follow(x,z,rad=20):
     n=min(((math.hypot(s[0]-x,s[1]-z),a[0]-s[0],a[1]-s[1]) for a,s in zip(hs[:NB],src)),default=(99,0,0)); return (x+n[1],z+n[2]) if n[0]<rad else (x,z)
 NB=len(hs); CZ0=unary_union([Polygon(corners(*C)) for C in CORE]).buffer(.4); nd=0
 for (x,z,L,W0,a,rf,fl2) in HX+g.S25+AU['H']:
+    auto=[x,z,L,W0,a,rf,fl2] in AU['H'] or [x,z,L,W0,a,rf,fl2] in HX
+    if auto and any(q[0]<x<q[1] and q[2]<z<q[3] for q in g.CLR): nf+=1; continue
     x,z=follow(*T((x,z))); big_=L*W0>45
+    if auto and L*W0<34 and Polygon(corners(x,z,L,W0,yaw(a))).intersection(FZ).area>.15*L*W0: nf+=1; continue
     for t in range(60):
         A=corners(x,z,L,W0,yaw(a)); mv=0
         for b in hs:
@@ -96,9 +117,10 @@ for (x,z,L,W0,a,rf,fl2) in HX+g.S25+AU['H']:
             if X.area>.02: k=X.centroid; d0,d1=x-k.x,z-k.y; l=math.hypot(d0,d1) or 1; x+=d0/l*.2; z+=d1/l*.2; mv+=.2
         if mv<.02: break
     P0=Polygon(corners(x,z,L,W0,yaw(a)))
+    if auto and L*W0<34 and P0.intersection(FZ).area>.12*L*W0: nf+=1; continue
     if P0.intersection(ROADM).area>.05 or P0.intersection(CZ0).area>.05 or P0.intersection(WB).area>.05 or not PL.buffer(-3).contains(P0) or any(P0.intersection(Polygon(corners(*b[:5]))).area>.12 for b in hs if abs(x-b[0])+abs(z-b[1])<30): nd+=1; continue
     hs.append([x,z,L,W0,yaw(a),rf,fl2])
-print('大房子',NB,'小房子',len(hs)-NB,'放不下',nd)
+print('大房子',NB,'小房子',len(hs)-NB,'放不下',nd,'楼房门前去掉',nf)
 HP=[Polygon(corners(*h[:5])) for h in hs]; HU=unary_union(HP); HU1=HU.buffer(-.4)
 # ---------- 院坝 ----------
 CLN={k:LineString(v) for k,v in CC.items() if k!='UNC'}; CZ=unary_union([Polygon(corners(*c)) for c in CORE]).buffer(.4)
@@ -134,6 +156,21 @@ for y in list(g.Y)+AU['Y']:
                 drv.append((ln,cap.difference(P.buffer(-.05)))); NEWJ.append((e[0],e[1],nm,'DRV')); side=sd if wl else 0; log[1]+=1
             else: log[2]+=1
     yards.append([r1(x),r1(z),r1(L),r1(W0),round(th,3),wl]+([side] if side else []))
+# 楼房门前到路边铺水泥：一排挨着的合成一整片；已经有院坝的不重复铺
+def rec(i,sg,P): 
+    h=hs[i]; c,s_=math.cos(h[4]),math.sin(h[4]); q=[((x-h[0])*c-(z-h[1])*s_,(x-h[0])*s_+(z-h[1])*c) for x,z in P.exterior.coords[:-1]]; return h[4],min(x+z*0 for x,z in P.exterior.coords),max(x for x,z in P.exterior.coords),min(z for x,z in P.exterior.coords),max(z for x,z in P.exterior.coords)
+YP=lambda:unary_union([Polygon(corners(*y[:5])) for y in yards]); flat_=[]; na=0
+for i,sg,P in FRONT:
+    if P.intersection(YP()).area>.45*P.area: continue
+    a,x0,x1,z0,z1=rec(i,sg,P)
+    if abs(math.sin(a))<.02: flat_.append([sg if math.cos(a)>0 else -sg,x0,x1,z0,z1]); continue
+    q=P.centroid; h=hs[i]; cs=np.array(P.exterior.coords[:4]); L=np.linalg.norm(cs[1]-cs[0]); W0=np.linalg.norm(cs[2]-cs[1]); yards.append([r1(q.x),r1(q.y),r1(L),r1(W0),round(h[4],3),0]); na+=1
+flat_.sort(); mg=[]
+for f in flat_:
+    if mg and mg[-1][0]==f[0] and f[1]-mg[-1][2]<4 and abs((f[3] if f[0]<0 else f[4])-(mg[-1][3] if f[0]<0 else mg[-1][4]))<2: m=mg[-1]; m[2]=max(m[2],f[2]); m[3]=min(m[3],f[3]); m[4]=max(m[4],f[4])
+    else: mg.append(list(f))
+for sg,x0,x1,z0,z1 in mg: yards.append([r1((x0+x1)/2),r1((z0+z1)/2),r1(x1-x0),r1(z1-z0),0,0]); na+=1; print('  门前水泥地',[round(v,1) for v in(x0,x1,z0,z1)])
+print('门前铺水泥',na,'处，临水泥路的楼房面',len(FRONT))
 ROADS=net.fuse(CP+[d[1] for d in drv],JN+NEWJ,CC)
 BRICK=Polygon([(-27.3,40),(-6.4,40),(-6.4,58.6),(-27.3,58.6)])
 ROADS=ROADS.difference(BRICK).difference(HU.buffer(.05)); print('院坝到路边',log[0],'引道',log[1],'够不着',log[2],'路压房子',round(ROADS.intersection(HU).area,2),'压水塘',round(ROADS.intersection(WAT).area,2),'压院子',round(ROADS.intersection(unary_union([Polygon(corners(*c)) for c in CORE])).area,2))

@@ -16,7 +16,7 @@
     const busy = SPOTS.filter((s) => s.kind !== "graze" && s.kind !== "bath").map((s) => (s.c ? [s.c[0], s.c[1], s.r + 0.5] : [s.mem[0].x, s.mem[0].z, 1.3])), HENP = LIFE.HEN.filter((_, i) => i % 5 === 0).map((h) => [h.cx, h.cz, 1.6]);
     const inPond = (x, z) => PONDS.some((p) => Math.abs(p[0][0] - x) + Math.abs(p[0][1] - z) < 260 && inPoly(x, z, p)), FLD = VIL.X.map((f) => f.slice(2));
     const SOLID = [[-0.6, -0.6, 33.6, 28.7], [-37, 31, 5, 63], [-3, -5.6, 12, 0.6]];
-    const okAt = (x, z, m = 0.12) => roadDist(x, z) > m && !inHouse(x, z) && !SOLID.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) && !inYard(x, z) && !inCrop(x, z) && !inPond(x, z) && !onPath(x, z, 0.75) && !busy.some((b) => hyp(b[0] - x, b[1] - z) < b[2]) && !HENP.some((b) => hyp(b[0] - x, b[1] - z) < b[2]) && VIL.inside(x, z, 1.5);
+    const okAt = (x, z, m = 0.12) => roadDist(x, z) > m && !VG.atGate(x, z, 0.2) && !inHouse(x, z) && !SOLID.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) && !inYard(x, z) && !inCrop(x, z) && !inPond(x, z) && !onPath(x, z, 0.75) && !busy.some((b) => hyp(b[0] - x, b[1] - z) < b[2]) && !HENP.some((b) => hyp(b[0] - x, b[1] - z) < b[2]) && VIL.inside(x, z, 1.5);
     // 一片一片的：低频噪声大的地方草密、草高
     const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, ns = (x, z) => { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hs(a, b) * (1 - u) + hs(a + 1, b) * u) * (1 - v) + (hs(a, b + 1) * (1 - u) + hs(a + 1, b + 1) * u) * v; };
     const wild = (x, z) => ns(x * 0.07 + 5, z * 0.07) * 0.65 + ns(x * 0.21, z * 0.21 + 9) * 0.35;

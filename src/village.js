@@ -35,6 +35,7 @@
       N.forEach((n, k) => { const a = new Float32Array(out.length * S[k]); out.forEach((v, i) => { for (let j = 0; j < S[k]; j++) a[i * S[k] + j] = v[off + j]; }); off += S[k]; o.setAttribute(n, new Ct(a, S[k])); });
       return o;
     };
+    const len9 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
     const SEGS = []; // 走进村子时挡人的墙 [x0,z0,x1,z1]
     const cornersOf = (x, z, L, W, y, m = 0) => { const c = Math.cos(y), s = Math.sin(y), a = L / 2 + m, b = W / 2 + m; return [[-a, -b], [a, -b], [a, b], [-a, b]].map(([i, j]) => [x + c * i + s * j, z - s * i + c * j]); };
     const inPoly = (x, z, p) => { let r = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > z !== p[j][1] > z && x < ((p[j][0] - p[i][0]) * (z - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) r = !r; return r; };
@@ -83,16 +84,25 @@
       const n0 = WALLS.length; wall1(-a, -b, -a, b, sd === 3); wall1(a, -b, a, b, sd === 1); if (sd !== 9) wall1(-a, b, a, b, sd !== 1 && sd !== 3);
       for (let i = n0; i < WALLS.length; i++) { const w = WALLS[i]; WSEG.push([...wp(w[1], w[2]), ...wp(w[3], w[4]), yi]); }
     });
-    // 树：树冠够不着房子；挤在两栋房子中间的就长得小一点，实在没地方的不要
+    // 电线杆的位置：[x, z, 横担方向 x, z]
+    const LINES = [[[MAIN, 38, -3.2]], [[VIL.R[0].slice(1), 36, -2.85]]].map((l) => l.flatMap(([ps, gap, off]) => {
+      const L = [0]; for (let i = 1; i < ps.length; i++) L.push(L[i - 1] + len9(ps[i - 1], ps[i])); const T9 = L[L.length - 1], P9 = (t) => { let i = 1; while (i < L.length - 1 && L[i] < t) i++; const a = ps[i - 1], b = ps[i], l = L[i] - L[i - 1] || 1, k = (t - L[i - 1]) / l, dx = (b[0] - a[0]) / l, dz = (b[1] - a[1]) / l; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, -dz, dx]; };
+      const okp = (x, z) => VIL.inside(x, z, 1.5) && houseDist(x, z, 3)[0] > 0.9 && wallDist(x, z)[0] > 0.45 && roadDist(x, z) > 0.34 && !inCore(x, z, 0.3) && !VIL.W.some((w3) => inPoly(x, z, w3.slice(1)));
+      const o = []; for (let t = 14; t < T9; t += gap) { let hit = null; for (let k = 0; k < 28 && !hit; k++) { const u = t + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 1.2; if (u < 0 || u > T9) continue; const [x, z, nx, nz] = P9(u); for (const d of [off, off - 0.5]) { const a = x + nx * d, b = z + nz * d; if (okp(a, b)) { hit = [a, b, nx, nz]; break; } } } if (hit) o.push(hit); } return o; }));
+    const lineDist = (x, z) => { let b = [9, 0, 0]; for (const l of LINES) for (let i = 1; i < l.length; i++) { const p = l[i - 1], q = l[i]; if (x < Math.min(p[0], q[0]) - 7 || x > Math.max(p[0], q[0]) + 7 || z < Math.min(p[1], q[1]) - 7 || z > Math.max(p[1], q[1]) + 7) continue; const dx = q[0] - p[0], dz = q[1] - p[1], t = Math.max(0, Math.min(1, ((x - p[0]) * dx + (z - p[1]) * dz) / (dx * dx + dz * dz || 1))), ex = x - p[0] - dx * t, ez = z - p[1] - dz * t, d = Math.hypot(ex, ez); if (d < b[0]) b = [d, ex / (d || 1), ez / (d || 1)]; } return b; };
+    // 各家院门口：门外一小块不长灌木杂草、不堆东西
+    const GATES = []; VIL.Y.forEach((y) => { const sd = y[6] || 0; if (!y[5] || sd === 9) return; const c = Math.cos(y[4]), s = Math.sin(y[4]), [u, v, nu, nv] = sd === 1 ? [y[2] / 2, 0, 1, 0] : sd === 3 ? [-y[2] / 2, 0, -1, 0] : [0, y[3] / 2, 0, 1]; GATES.push([y[0] + c * u + s * v, y[1] - s * u + c * v, c * nu + s * nv, -s * nu + c * nv]); });
+    const atGate = (x, z, r = 0) => GATES.some((g) => { const dx = x - g[0], dz = z - g[1]; if (Math.abs(dx) + Math.abs(dz) > 12) return false; const f = dx * g[2] + dz * g[3], l = Math.abs(dx * g[3] - dz * g[2]); return f > -0.8 - r && f < 3.6 + r && l < 1.7 + r; });
+    // 树：树冠够不着房子、碰不着电线；挤在两栋房子中间的就长得小一点，实在没地方的不要
     { const r9 = rnd(40404), out = []; let mv = 0, sm = 0, dr = 0;
       for (const [x0, z0, rad] of VIL.T) { const n = rad > 4.4 && !LOW ? 2 : 1; for (let k = 0, a0 = r9() * TAU; k < n; k++) {
         let R = n > 1 ? rad * 0.72 : rad, x = x0 + Math.cos(a0 + k * Math.PI) * (n > 1 ? rad * 0.42 : 0), z = z0 + Math.sin(a0 + k * Math.PI) * (n > 1 ? rad * 0.42 : 0); const X0 = x, Z0 = z;
         const crown = (R1) => { const h1 = Math.max(4.5, Math.min(11, R1 * 1.9 + 2.3)); return Math.max(R1 * 0.76, h1 * 0.25) * 1.12; };
-        for (let it = 0; it < 60; it++) { const h = houseDist(x, z, 6), w = wallDist(x, z), g = crown(R) - h[0], g2 = 0.55 - w[0]; if (g <= 0.02 && g2 <= 0.02) break; if (g > 0.02) { x += h[1] * Math.min(0.35, g); z += h[2] * Math.min(0.35, g); } else { x += w[1] * Math.min(0.3, g2); z += w[2] * Math.min(0.3, g2); } if (Math.hypot(x - X0, z - Z0) > 4) break; }
-        const d = houseDist(x, z, 9)[0]; if (d < crown(R) - 0.1) { while (R > 1.4 && crown(R) > d + 0.1) R -= 0.1; if (crown(R) > d + 0.35) { dr++; continue; } sm++; }
+        for (let it = 0; it < 60; it++) { const h = houseDist(x, z, 6), w = wallDist(x, z), y9 = lineDist(x, z), g = crown(R) - h[0], g2 = 0.55 - w[0], g3 = R > 1.6 ? crown(R) + 0.9 - y9[0] : 0; if (g <= 0.02 && g2 <= 0.02 && g3 <= 0.02) break; if (g3 > 0.02 && g3 > g) { x += y9[1] * Math.min(0.35, g3); z += y9[2] * Math.min(0.35, g3); } else if (g > 0.02) { x += h[1] * Math.min(0.35, g); z += h[2] * Math.min(0.35, g); } else { x += w[1] * Math.min(0.3, g2); z += w[2] * Math.min(0.3, g2); } if (Math.hypot(x - X0, z - Z0) > 4) break; }
+        const d = Math.min(houseDist(x, z, 9)[0], R > 1.6 ? lineDist(x, z)[0] - 0.8 : 9); if (d < crown(R) - 0.1) { while (R > 1.4 && crown(R) > d + 0.1) R -= 0.1; if (crown(R) > d + 0.35) { dr++; continue; } sm++; }
         if (wallDist(x, z)[0] < 0.35 || roadDist(x, z) < 0.5 || inCore(x, z, 5) || !VIL.inside(x, z, 2) || VIL.W.some((w3) => inPoly(x, z, w3.slice(1)))) { dr++; continue; } if (Math.hypot(x - X0, z - Z0) > 0.1) mv++; out.push([x, z, R]); } }
       VIL.T = out; window.__treeFix = [mv, sm, dr, out.length]; }
-    { const out = []; for (const [x0, z0, R0] of VIL.S) { let x = x0, z = z0, R = R0; for (let it = 0; it < 30; it++) { const h = houseDist(x, z, 5), w = wallDist(x, z), g = R * 1.15 + 0.1 - h[0], g2 = R * 1.1 - w[0]; if (g <= 0.02 && g2 <= 0.02) break; const q = g > g2 ? [g, h[1], h[2]] : [g2, w[1], w[2]]; x += q[1] * Math.min(0.3, q[0]); z += q[2] * Math.min(0.3, q[0]); if (Math.hypot(x - x0, z - z0) > 2.4) break; } R = Math.min(R, (houseDist(x, z, 5)[0] - 0.05) / 1.15, wallDist(x, z)[0] / 1.05); if (R > 0.42) out.push([x, z, R]); } VIL.S = out; }
+    { const out = []; for (const [x0, z0, R0] of VIL.S) { let x = x0, z = z0, R = R0; for (let it = 0; it < 30; it++) { const h = houseDist(x, z, 5), w = wallDist(x, z), g = R * 1.15 + 0.1 - h[0], g2 = R * 1.1 - w[0]; if (g <= 0.02 && g2 <= 0.02) break; const q = g > g2 ? [g, h[1], h[2]] : [g2, w[1], w[2]]; x += q[1] * Math.min(0.3, q[0]); z += q[2] * Math.min(0.3, q[0]); if (Math.hypot(x - x0, z - z0) > 2.4) break; } R = Math.min(R, (houseDist(x, z, 5)[0] - 0.05) / 1.15, wallDist(x, z)[0] / 1.05); if (R > 0.42 && !atGate(x, z, R)) out.push([x, z, R]); } VIL.S = out; }
 
     /* ---------- 地面底色：田、院坝、踩出来的土、墙根的影子，画在画布上 ----------
      * 两张：村子中心一张细的，整块底板一张粗的（转成和底板一个方向，不浪费） */
@@ -153,6 +163,8 @@
       edge(p.d, [[0.9, 0.3], [0.45, 0.45]]);
       c.fillStyle = s === "snow" ? "#c6c2b8" : "#c4ad86"; c.globalAlpha = 1; for (const g of ROADS) { rpath(g); c.fill("evenodd"); }
       c.save(); c.beginPath(); for (const g of ROADS) for (const ps of g) { ps.forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.closePath(); } c.clip("evenodd"); concrete(c, s === "snow" ? "#b4b6b7" : "#99948b"); c.restore();
+      // 院门口踩秃的一块
+      c.strokeStyle = p.d; for (const g of GATES) for (const [w9, a9] of [[4, 0.2], [2.8, 0.35], [1.8, 0.5]]) { if (!near2(g[0], g[1], 8)) continue; c.globalAlpha = a9; c.lineWidth = w9; c.beginPath(); c.moveTo(g[0], g[1]); c.lineTo(g[0] + g[2] * 3.4, g[1] + g[3] * 3.4); c.stroke(); }
       // 田埂、塘埂上人走出来的土路
       c.strokeStyle = s === "snow" ? "#cfcdc8" : "#bda67c"; for (const [m, a] of [[1.4, 0.3], [0, 0.75]]) { c.globalAlpha = a; for (const k of VIL.K) { c.beginPath(); k.slice(1).forEach((q3, i) => (i ? c.lineTo(...q3) : c.moveTo(...q3))); c.lineWidth = k[0] + m; c.stroke(); } }
       // 塘埂：水塘外面一圈踩实的土；树林底下颜色深
@@ -353,9 +365,9 @@
           const a = ps[(i + n - 1) % n], b = ps[(i + 1) % n], l = len2(a, b) || 1, nx = (-(b[1] - a[1]) / l) * sg, nz = ((b[0] - a[0]) / l) * sg, u = (i / n) * TAU;
           const m = (0.95 + 0.28 * Math.sin(u * 7 + w1) + 0.2 * Math.sin(u * 17 + w2) + (nr() - 0.5) * 0.25) * deep, out = Math.max(0.1, Math.min(1.0, roadDist(p[0], p[1]) - 0.12)), j3 = (nr() - 0.5) * 0.06;
           const T0 = HILL(p[0], p[1]), Lw = PLV[wi2], ex2 = 1 + (T0 + WATER - Lw) * 0.8; // 塘在坡上时，高的那边岸坡长一些
-          [[out, T0 + 0.03], [out * 0.35, T0 + 0.05 + 0.05 * out + j3], [-0.3 * m * ex2, T0 - 0.24 - (ex2 - 1) * 0.4 + j3], [-1.35 * m * ex2, Lw - 0.14], [-2.9 * m * ex2, Lw - 0.92]].forEach(([d, y0], k) => { const X9 = p[0] - nx * d, Z9 = p[1] - nz * d; pos.push(X9, y0 - HILL(X9, Z9), Z9); const v = 0.88 + nr() * 0.24; for (const c in cols) cols[c].push(...hc[c][k].map((q2) => q2 * v)); });
+          [[out + 0.12, T0 - 0.16], [out, T0 + 0.03], [out * 0.35, T0 + 0.05 + 0.05 * out + j3], [-0.3 * m * ex2, T0 - 0.24 - (ex2 - 1) * 0.4 + j3], [-1.35 * m * ex2, Lw - 0.14], [-2.9 * m * ex2, Lw - 0.92]].forEach(([d, y0], k) => { const X9 = p[0] - nx * d, Z9 = p[1] - nz * d; pos.push(X9, y0 - HILL(X9, Z9), Z9); const v = 0.88 + nr() * 0.24; for (const c in cols) cols[c].push(...hc[c][Math.max(0, k - 1)].map((q2) => q2 * v)); });
           BANKS.push([p[0], p[1], nx, nz, m, wi2, out]);
-          for (let k = 0; k < 4; k++) { const c = o + i * 5 + k, d = o + ((i + 1) % n) * 5 + k; sg > 0 ? idx.push(c, c + 1, d, d, c + 1, d + 1) : idx.push(c, d, c + 1, d, d + 1, c + 1); }
+          for (let k = 0; k < 5; k++) { const c = o + i * 6 + k, d = o + ((i + 1) % n) * 6 + k; sg > 0 ? idx.push(c, c + 1, d, d, c + 1, d + 1) : idx.push(c, d, c + 1, d, d + 1, c + 1); }
         });
       });
       const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); const ca = {}; for (const c in cols) ca[c] = new Qe(cols[c], 3); g.setAttribute("color", ca.n); g.setIndex(idx); g.computeVertexNormals();
@@ -576,14 +588,17 @@
       st2.forEach(([x, z, s], i) => { o.position.set(x, 0, z); o.rotation.set(0, R0() * 6, 0); o.scale.set(s, s * (0.85 + R0() * 0.3), s); o.updateMatrix(); im.setMatrixAt(i, o.matrix); im.setColorAt(i, c.setScalar(0.8 + R0() * 0.3)); });
       im.frustumCulled = false; im.castShadow = !LOW; G.add(im);
       onSeason.push((s) => { im.visible = s !== "summer" && s !== "spring"; im.material.color.setHex(s === "snow" ? 0xe2ddd2 : s === "winter" ? 0xb3965f : 0xcfab62); });
-      // 电线杆：顺着马路和去东边的那条路
-      const gs = [], wires = [];
-      const line = (pts) => { let prev = null; for (const [x, z] of pts) { if (inHouse(x, z) || roadDist(x, z) < 0.45 || VIL.Y.some((y) => inPoly(x, z, cornersOf(y[0], y[1], y[2], y[3], y[4], 0.3)))) { continue; } gs.push(new ce(0.1, 0.15, 8, 6).translate(x, 4, z).toNonIndexed(), new xe(0.12, 0.12, 1.7).translate(x, 7.6, z).toNonIndexed()); SEGS.push([x - 0.12, z, x + 0.12, z]); if (prev && Math.hypot(prev[0] - x, prev[1] - z) < 60) for (const d of [-0.75, 0.75]) for (let k = 0; k < 8; k++) { const y = (t) => 7.7 - Math.sin(Math.PI * t) * 0.8, a = k / 8, b = (k + 1) / 8; wires.push(prev[0] + (x - prev[0]) * a, y(a), prev[1] + (z - prev[1]) * a + d, prev[0] + (x - prev[0]) * b, y(b), prev[1] + (z - prev[1]) * b + d); } prev = [x, z]; } };
-      // 沿着一条路的一侧隔几十米一根：off 是离中线几米（正的在左手边）
-      const along = (ps, gap, off, ok) => { const o = []; let acc = gap * 0.5; for (let i = 1; i < ps.length; i++) { const a = ps[i - 1], b = ps[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l; let t = acc; for (; t < l; t += gap) { const x = a[0] + ((b[0] - a[0]) * t) / l + nx * off, z = a[1] + ((b[1] - a[1]) * t) / l + nz * off; if (VIL.inside(x, z, 2) && (!ok || ok(x, z))) o.push([x, z]); } acc = t - l; } return o; };
-      line(along(MAIN, 34, -3.7, (x) => x < -34 || x > 46)); line(along(VIL.R[0].slice(1), 34, -3.7));
-      G.add(new B($l(gs), P(0x8d877b)));
-      const wg = new gt(); wg.setAttribute("position", new Qe(wires, 3)); G.add(new xr(wg, new Ns({ color: 0x2a2a2a, transparent: true, opacity: 0.5 })));
+      // 电线杆：沿着主路从头立到尾，再从路口接到东边那条街；一根不断，挡着的地方就往前后挪一点
+      const gs = [], wires = [], POLES = LINES.map((ps) => ps);
+      const at9 = (p) => [[p[0] + p[2] * 0.75, 7.72, p[1] + p[3] * 0.75], [p[0] - p[2] * 0.75, 7.72, p[1] - p[3] * 0.75]];
+      const wire = (a, b, sag, n = 8) => { for (let k = 0; k < n; k++) { const f = (t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(Math.PI * t) * sag, a[2] + (b[2] - a[2]) * t]; wires.push(...f(k / n), ...f((k + 1) / n)); } };
+      for (const ps of POLES) ps.forEach((p, i) => { const an = Math.atan2(-p[3], p[2]); gs.push(new ce(0.1, 0.16, 8, 7).translate(p[0], 4, p[1]).toNonIndexed(), new xe(1.8, 0.1, 0.1).rotateY(an).translate(p[0], 7.5, p[1]).toNonIndexed()); for (const e of at9(p)) gs.push(new ce(0.035, 0.05, 0.16, 5).translate(e[0], 7.63, e[2]).toNonIndexed()); SEGS.push([p[0] - 0.12, p[1], p[0] + 0.12, p[1]]);
+        if (i) { const q = ps[i - 1], A = at9(q), C = at9(p), L = Math.hypot(p[0] - q[0], p[1] - q[1]); [0, 1].forEach((k) => wire(A[k], C[k], Math.min(0.85, L * 0.018))); } });
+      if (POLES[1] && POLES[1].length) { let b = null, bd = 1e9; const e = POLES[1][0]; for (const p of POLES[0]) { const d = Math.hypot(p[0] - e[0], p[1] - e[1]); if (d < bd) { bd = d; b = p; } } if (b) { const A = at9(b), C = at9(e); [0, 1].forEach((k) => wire(A[k], C[k], 0.5)); } }
+      { // 进户线：每根杆子拉一根到跟前那家的屋檐下
+        const used = new Set(); for (const ps of POLES) for (const p of ps) { let best = null, bd = 17; HBX.forEach((h, i) => { if (used.has(i) || h.a * h.b < 9 || h.ey < 3 || Math.abs(h.x - p[0]) + Math.abs(h.z - p[1]) > 34) return; for (const sg of [1, -1]) for (const u of [-0.7, 0, 0.7]) { const v = sg * (h.b + 0.06), x = h.x + h.c * u * h.a + h.s * v, z = h.z - h.s * u * h.a + h.c * v, d = Math.hypot(x - p[0], z - p[1]); if (d >= bd || roadDist((x + p[0]) / 2, (z + p[1]) / 2) < 0) continue; let ok = true; for (let t = 0.1; t < 0.97 && ok; t += 0.06) if (houseDist(p[0] + (x - p[0]) * t, p[1] + (z - p[1]) * t, 1)[0] < 0.05 || VIL.T.some((q) => Math.hypot(q[0] - p[0] - (x - p[0]) * t, q[1] - p[1] - (z - p[1]) * t) < q[2] * 0.95)) ok = false; if (ok) { bd = d; best = [x, h.ey - 0.35, z, i]; } } }); if (best) { used.add(best[3]); wire([p[0], 7.1, p[1]], best, 0.35, 5); } } }
+      G.add(new B($l(gs), P(0x9a958a)));
+      const wg = new gt(); wg.setAttribute("position", new Qe(wires, 3)); G.add(new xr(wg, new Ns({ color: 0x2a2a2a, transparent: true, opacity: 0.6 })));
     }
 
     /* ---------- 沙盘：整个村子一块底板 ---------- */
@@ -663,5 +678,5 @@
     { const bx = new Zt(), free9 = (id) => { const o = q[id]; if (!o) return true; const tree = /tree|pear|jujube|persimmon|poplar/i.test(id) || (o.userData && o.userData.kind === "tree"); if (tree) { const p = o.getWorldPosition(new w()); return houseDist(p.x, p.z, 3)[0] > 0.8; } o.updateWorldMatrix(true, true); bx.makeEmpty(); o.traverse((m) => { if (m.isMesh && m.geometry) { m.geometry.boundingBox || m.geometry.computeBoundingBox(); bx.union(m.geometry.boundingBox.clone().applyMatrix4(m.matrixWorld)); } }); if (bx.isEmpty()) return true; for (let i = 0; i <= 6; i++) for (let j = 0; j <= 6; j++) if (houseDist(bx.min.x + ((bx.max.x - bx.min.x) * i) / 6, bx.min.z + ((bx.max.z - bx.min.z) * j) / 6, 2)[0] < 0.02) return false; return true; };
       window.__spotFree = free9; for (const [id, o] of Object.entries(q)) { const h = o.userData && o.userData.home; if (!h || id === "uncle" || (Math.abs(o.position.x - h.x) < 0.01 && Math.abs(o.position.z - h.z) < 0.01)) continue; if (!free9(id)) { o.position.x = h.x; o.position.z = h.z; _n(id); } } }
     const fitTo = (px, Q) => { const CV = { px }; fit(CV, Q); return CV.m; };
-    return { houseDist, wallDist, HBX, WU, waters, fitTo, WEEDP, ALLR, PLV, CHIM, LTU, HC, HG, HILL, BANKS, WATER, PONDS, flatLeaf, fineLeaf, cornersOf, len2, G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
+    return { atGate, houseDist, wallDist, HBX, WU, waters, fitTo, WEEDP, ALLR, PLV, CHIM, LTU, HC, HG, HILL, BANKS, WATER, PONDS, flatLeaf, fineLeaf, cornersOf, len2, G, NEAR, SEGS, inHouse, inCore, inPoly, inYard, roadDist, PLATE, intro };
   }
