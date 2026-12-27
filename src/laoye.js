@@ -11,28 +11,32 @@
     const T2 = [], S2 = [], S3 = [], pre = [], post = []; let on = false, V2, V3, L2 = null, L3 = null, dirty = false, busy = false;
     const sky = new Set([ea, ri, ri.target, E.stars, E.moon, Yo, ...nx, ...ix, HOMEG, HOMEV, ROOT, WORLD]), stay = (o) => sky.has(o) || o.isLight || o.isCamera;
 
-    /* ---------- 水渠上的拱桥：照老照片做的，一个大拱跨过去，两头肩膀上各有两个小拱洞，桥面中间高，没有栏杆 ---------- */
-    const uSn9 = kitMat.userData.uSn, yI = (u) => 0.62 - 2.95 * (u / 14.6) * (u / 14.6), yT = (u) => 0.05 + BRG.r * (1 - (u / BRG.h) * (u / BRG.h));
+    /* ---------- 水渠上的拱桥：照老照片做的，一个大拱跨过去，两头肩膀上各有两个小拱洞，桥面中间高，两边各一道矮矮的实心护栏 ---------- */
+    const uSn9 = kitMat.userData.uSn, yI = (u) => 0.95 - 3.28 * (u / 14.6) * (u / 14.6), yT = (u) => 0.05 + BRG.r * (1 - (u / BRG.h) * (u / BRG.h));
     function bridge(V) {
       const [a, b] = VIL2.BR, L = hyp(b[0] - a[0], b[1] - a[1]), W9 = 1.8, h = BRG.h + 0.5, S = new Lo(), P9 = [];
       for (let i = 0; i <= 26; i++) { const u = -h + (2 * h * i) / 26; P9.push(new oe(u, Math.max(0.05, yT(u)))); } // 桥面
       P9.push(new oe(h, -2.2), new oe(17.2, -3.6), new oe(14.75, -3.6)); for (let i = 0; i <= 30; i++) { const u = 14.6 - (29.2 * i) / 30; P9.push(new oe(u, yI(u))); } P9.push(new oe(-14.75, -3.6), new oe(-17.2, -3.6), new oe(-h, -2.2)); S.setFromPoints(P9);
-      for (const s of [-1, 1]) for (const c of [10.15, 12.75]) { const r = 0.98, lo = (u) => yI(u) + 0.62, top = yT(c) - 0.42 - r, q = []; for (let i = 0; i <= 14; i++) { const t = Math.PI * (i / 14), u = c + Math.cos(t) * r; q.push([u, Math.max(lo(u) + 0.02, top + Math.sin(t) * r)]); } for (let i = 0; i <= 5; i++) { const u = c - r + (2 * r * i) / 5; q.push([u, lo(u)]); } const H = new Ba(); H.setFromPoints((s < 0 ? q.map(([u, y]) => [-u, y]).reverse() : q).map(([u, y]) => new oe(u, y))); S.holes.push(H); }
-      const g = new Uo(S, { depth: 2 * W9, bevelEnabled: false, steps: 1 }).translate(0, 0, -W9), m = new Gt({ color: 0x69665d, roughness: 1 }); m.defines = { ...m.defines, NOHILL: 1 }; g.computeVertexNormals();
+      for (const s of [-1, 1]) for (const c of [10.15, 12.75]) { const r = 0.98, lo = (u) => yI(u) + 0.52, top = yT(c) - 0.3 - r, q = []; for (let i = 0; i <= 14; i++) { const t = Math.PI * (i / 14), u = c + Math.cos(t) * r; q.push([u, Math.max(lo(u) + 0.02, top + Math.sin(t) * r)]); } for (let i = 0; i <= 5; i++) { const u = c - r + (2 * r * i) / 5; q.push([u, lo(u)]); } const H = new Ba(); H.setFromPoints((s < 0 ? q.map(([u, y]) => [-u, y]).reverse() : q).map(([u, y]) => new oe(u, y))); S.holes.push(H); }
+      // 护栏：顺着桥面起伏，上面压一层石条，两头各一个墩子
+      const PH = 0.62, gs = [new Uo(S, { depth: 2 * W9, bevelEnabled: false, steps: 1 }).translate(0, 0, -W9)], rail = (y0, y1, z0, z1, e) => { const R9 = new Lo(), q = []; for (let i = 0; i <= 26; i++) { const u = -e + (2 * e * i) / 26; q.push(new oe(u, yT(u) + y1)); } for (let i = 26; i >= 0; i--) { const u = -e + (2 * e * i) / 26; q.push(new oe(u, yT(u) + y0)); } R9.setFromPoints(q); gs.push(new Uo(R9, { depth: z1 - z0, bevelEnabled: false, steps: 1 }).translate(0, 0, z0)); };
+      const post = (u0, u1, y0, y1, z0, z1) => { const R9 = new Lo([new oe(u0, y0), new oe(u1, y0), new oe(u1, y1), new oe(u0, y1)]); gs.push(new Uo(R9, { depth: z1 - z0, bevelEnabled: false, steps: 1 }).translate(0, 0, z0)); };
+      for (const s of [-1, 1]) { const z = (a9, b9) => (s < 0 ? [-b9, -a9] : [a9, b9]); rail(-0.1, PH - 0.1, ...z(1.58, W9), BRG.h); rail(PH - 0.1, PH, ...z(1.53, W9 + 0.05), BRG.h); for (const e of [-1, 1]) { const u0 = e < 0 ? -BRG.h - 0.42 : BRG.h; post(u0, u0 + 0.42, -0.6, 0.86, ...z(1.47, W9 + 0.09)); post(u0 - 0.04, u0 + 0.46, 0.86, 0.95, ...z(1.43, W9 + 0.13)); } }
+      const g = $l(gs), m = new Gt({ color: 0x69665d, roughness: 1 }); m.defines = { ...m.defines, NOHILL: 1 }; g.computeVertexNormals();
       m.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, { uAge: E.AGE, uSn: uSn9, uWet: E.ENVU.uWet }); sh.vertexShader = "varying vec3 bP, bN;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nbP = position; bN = normal;");
         sh.fragmentShader = `varying vec3 bP, bN; uniform sampler2D uAge; uniform float uSn, uWet; float bh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}\n` + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-          { vec3 c = diffuseColor.rgb; bool sd = abs(bN.z) > 0.5, tp = bN.y > 0.5 && bP.y > 0.03; vec2 q = sd ? bP.xy : bP.zx; if (!sd) q.x += 40.0;
+          { vec3 c = diffuseColor.rgb; bool sd = abs(bN.z) > 0.5, tp = bN.y > 0.5 && bP.y > max(0.03, 1.65 - 1.7 * bP.x * bP.x / 380.25) && abs(bP.z) < 1.55 && abs(bP.x) < 20.01; vec2 q = sd ? bP.xy : bP.zx; if (!sd) q.x += 40.0;
             vec3 A1 = texture2D(uAge, q * 0.075 + 0.2).rgb, A2 = texture2D(uAge, q * 0.31 + 0.6).rgb; float near = 1.0 - smoothstep(20.0, 80.0, length(vViewPosition));
             if (tp) { c = mix(vec3(0.40, 0.36, 0.29), vec3(0.50, 0.46, 0.39), A1.r) * (0.8 + 0.4 * A2.g); c = mix(c, vec3(0.30, 0.31, 0.17), 0.6 * smoothstep(1.1, 1.7, abs(bP.z) + 0.5 * (A2.r - 0.5))); c = mix(c, vec3(0.86, 0.88, 0.91), uSn * 0.9); } // 桥面：踩实的土和碎石，边上长草
-            else { float yi = 0.62 - 2.95 * bP.x * bP.x / 213.16, sl = 5.9 * bP.x / 213.16, ds = (bP.y - yi) / sqrt(1.0 + sl * sl); bool ring = sd && ds < 0.56 && abs(bP.x) < 14.8;
-              vec2 b = ring ? vec2(ds / 0.56, bP.x * sqrt(1.0 + sl * sl * 0.33) / 0.36) : vec2(q.x / 0.62 + 0.5 * mod(floor(q.y / 0.27), 2.0), q.y / 0.27); vec2 id = floor(b), f = abs(fract(b) - 0.5); if (ring) { id.x = 7.0; f.x = f.x * 0.98; } // 一块一块的石头
+            else { float yi = 0.95 - 3.28 * bP.x * bP.x / 213.16, sl = 6.56 * bP.x / 213.16, ds = (bP.y - yi) / sqrt(1.0 + sl * sl); bool ring = sd && ds < 0.46 && abs(bP.x) < 14.8;
+              vec2 b = ring ? vec2(ds / 0.46, bP.x * sqrt(1.0 + sl * sl * 0.33) / 0.36) : vec2(q.x / 0.62 + 0.5 * mod(floor(q.y / 0.27), 2.0), q.y / 0.27); vec2 id = floor(b), f = abs(fract(b) - 0.5); if (ring) { id.x = 7.0; f.x = f.x * 0.98; } // 一块一块的石头
               float fw = fwidth(b.x) + fwidth(b.y), jn = (1.0 - smoothstep(0.42, 0.42 + 0.06 + fw, 1.0 - max(f.x * 0.96, f.y))) ; jn = smoothstep(0.44, 0.49, max(f.x, f.y)) * (1.0 - smoothstep(0.25, 0.9, fw));
               c *= (0.80 + 0.34 * bh(id)) * (0.74 + 0.5 * A1.r) * (0.9 + 0.2 * mix(0.5, A2.g, near)); c *= 1.0 - 0.42 * jn;
               c *= 1.0 - 0.42 * smoothstep(0.46, 0.8, texture2D(uAge, vec2(q.x * 0.31, q.y * 0.02 + 0.4)).r); // 雨水淌下来的黑印
-              c = mix(c, vec3(0.13, 0.145, 0.10), 0.62 * (1.0 - smoothstep(-2.2, -1.1, bP.y + 0.5 * (A1.r - 0.5)))); c = mix(c, vec3(0.20, 0.22, 0.13), 0.4 * smoothstep(0.6, 0.8, A2.r)); if (bN.y < -0.3) c *= 0.7; }
+              c = mix(c, vec3(0.13, 0.145, 0.10), 0.62 * (1.0 - smoothstep(-2.2, -1.1, bP.y + 0.5 * (A1.r - 0.5)))); c = mix(c, vec3(0.20, 0.22, 0.13), 0.4 * smoothstep(0.6, 0.8, A2.r)); if (bN.y < -0.3) c *= 0.7; if (bN.y > 0.5) c = mix(c * 1.12, vec3(0.86, 0.88, 0.91), uSn * 0.92); }
             diffuseColor.rgb = c * (1.0 - 0.24 * uWet); }`); };
       const t = new B(g, m); t.position.set((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2); t.rotation.y = Math.atan2(-(b[1] - a[1]), b[0] - a[0]); t.castShadow = !LOW; t.receiveShadow = true; t.name = "bridge"; ROOT.add(t);
-      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; for (const s of [-1, 1]) V.SEGS.push([a[0] - ux * 0.8 - uz * 1.68 * s, a[1] - uz * 0.8 + ux * 1.68 * s, b[0] + ux * 0.8 - uz * 1.68 * s, b[1] + uz * 0.8 + ux * 1.68 * s]);
+      const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; for (const s of [-1, 1]) V.SEGS.push([a[0] - ux * 0.8 - uz * 1.5 * s, a[1] - uz * 0.8 + ux * 1.5 * s, b[0] + ux * 0.8 - uz * 1.5 * s, b[1] + uz * 0.8 + ux * 1.5 * s]);
     }
 
     /* ---------- 水渠两边的坡：长满草的土坡，水边一道湿泥 ---------- */
