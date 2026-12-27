@@ -501,6 +501,9 @@
     const hi2 = hi;
     hi = function (n) { hi2(n); onSeason.forEach((f) => { try { f(n); } catch (e) { console.warn(e); } }); };
     ticks.push(() => { if (X.dio && !X.walk && X.hour > 7.6 && X.hour < 16.8) Ae.background = vh; }); // 沙盘白天用素色背景，像摆在桌上
+    // 手机：不动的小块并起来画；透明的双面片只画一遍
+    if (LOW) { window.__bat = buildBatch({ ticks, ids: Object.keys(q) }); Ae.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && m.transparent && m.side === 2) m.forceSinglePass = true; }); }
+    ticks.push(() => LfUp());
     window.__dbg = { Dr, Rr, IM, free: Wr, hard: (x, z) => isWall(x, z), Sh: (x, z) => Sh(x, z), WALL, VG, grid: wt, wd, yn, tr, door: (i) => Hb(tr[i]), get zo() { return Zo || GO; }, go: (x, z) => FM(new w(x, 0, z), false), get room() { return wi; } };
     let err = 0; const prev = __extraTick;
     __extraTick = (dt) => { prev && prev(dt); for (const f of ticks) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };

@@ -8535,7 +8535,7 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 	#else
 		vec2 eP = mvPosition.xz;
 	#endif
-		if (eB(eP, vec4(117.45, -29.45, 63.15, 19.75), vec2(1.0000, 0.0000)) || eB(eP, vec4(163.60, 14.45, 22.40, 20.05), vec2(1.0000, 0.0000)) || eB(eP, vec4(126.10, 9.50, 2.75, 5.40), vec2(1.0000, 0.0000)) || eB(eP, vec4(90.50, 4.90, 6.00, 10.70), vec2(1.0000, 0.0000)) || eB(eP, vec4(125.20, 61.40, 15.90, 9.60), vec2(0.7071, -0.7071)) || eB(eP, vec4(-46.70, -20.20, 8.80, 10.90), vec2(1.0000, 0.0000))) mvPosition.y = uEra < 1.0 ? mvPosition.y - 13.0 * uEra : -6.0;
+		if (eB(eP, vec4(117.45, -29.45, 63.15, 19.75), vec2(1.0000, 0.0000)) || eB(eP, vec4(163.60, 14.45, 22.40, 20.05), vec2(1.0000, 0.0000)) || eB(eP, vec4(126.10, 9.50, 2.75, 5.40), vec2(1.0000, 0.0000)) || eB(eP, vec4(90.50, 4.90, 6.00, 10.70), vec2(1.0000, 0.0000)) || eB(eP, vec4(125.20, 61.40, 15.90, 9.60), vec2(0.7071, -0.7071)) || eB(eP, vec4(-46.70, -20.20, 8.80, 10.90), vec2(1.0000, 0.0000)) || eB(eP, vec4(107.50, -59.35, 47.50, 10.35), vec2(1.0000, 0.0000)) || eB(eP, vec4(101.00, -79.75, 40.00, 10.15), vec2(1.0000, 0.0000)) || eB(eP, vec4(99.00, -96.60, 27.00, 6.80), vec2(1.0000, 0.0000))) mvPosition.y = uEra < 1.0 ? mvPosition.y - 13.0 * uEra : -6.0;
 	}
 	vec4 hP = modelMatrix * mvPosition;
 	mvPosition = modelViewMatrix * mvPosition;
@@ -28295,12 +28295,15 @@ diffuseColor.rgb *= mix(` +
           un(a),
           (a.userData.upper.rotation.z = -0.12));
         let c = new nt();
+        // 六张牌并成一块画：背面红，其余白
+        let gs = [];
         for (let h = 0; h < 6; h++) {
-          let f = new B(new xe(0.004, 0.09, 0.06), [t, i, t, t, t, t]);
-          ((f.position.y = 0.04), (f.rotation.x = (h - 2.5) * 0.16));
-          let d = new nt();
-          (d.add(f), c.add(d));
+          let f = new xe(0.004, 0.09, 0.06), n9 = f.attributes.position.count, col = new Float32Array(n9 * 3);
+          for (let j = 0; j < n9; j++) { let k9 = j >= 4 && j < 8 ? i.color : t.color; col.set([k9.r, k9.g, k9.b], j * 3); }
+          f.setAttribute("color", new Ct(col, 3));
+          gs.push(f.translate(0, 0.04, 0).applyMatrix4(new ft().makeTranslation(0, 0.04, 0).multiply(new ft().makeRotationX((h - 2.5) * 0.16)).multiply(new ft().makeTranslation(0, -0.04, 0))));
         }
+        c.add(new B($l(gs), new Gt({ vertexColors: !0, roughness: 0.92 })));
         return (c.position.set(0.02, 0.03, 0), (c.rotation.z = 0.5), l[0].add(c), { g: a, s: o, t: -1 });
       });
     let s = () => {
@@ -29062,9 +29065,9 @@ diffuseColor.rgb *= mix(` +
     UM = new w(st(29.5), 4.15, 12.62).sub(q.kitchen.userData.home),
     lh = 6.5,
     zg = [];
-  for (let n = 0; n < 40; n++) {
+  for (let n = 0, m = sn ? 22 : 40; n < m; n++) {
     let e = new $i(new Di({ map: Ng, transparent: !0, depthWrite: !1, opacity: 0, color: 11118756 }));
-    (Ae.add(e), zg.push({ sp: e, age: (n / 40) * lh, seed: Math.random() }));
+    (Ae.add(e), zg.push({ sp: e, age: (n / m) * lh, seed: Math.random() }));
   }
   function HM(n) {
     let e = q.kitchen,
@@ -31409,7 +31412,18 @@ diffuseColor.rgb *= mix(` +
     Qg = [];
   for (let n = 0; n < (sn ? 80 : 180); n++) {
     let e = new B(xb, new Gt({ color: Kg[n % 6], side: We, transparent: !0, opacity: 1 }));
-    ((e.visible = !1), (e.userData = { state: 0 }), Ae.add(e), Qg.push(e));
+    ((e.visible = !1), (e.userData = { state: 0 }), Ae.add(e), Qg.push(e), e.layers.set(3)); // 自己不画，由下面那一整批来画
+  }
+  var LfI = new mi(xb, new Gt({ side: We }), Qg.length); // 落叶一批画完，淡出改成缩小
+  ((LfI.frustumCulled = !1), (LfI.count = 0), LfI.setColorAt(0, new Be(16777215)), Ae.add(LfI));
+  function LfUp() {
+    let n = 0;
+    for (let e of Qg) {
+      if (!e.visible) continue;
+      let k = Math.max(0.01, e.material.opacity), s0 = e.scale.x;
+      (e.scale.setScalar(k), e.updateMatrix(), LfI.setMatrixAt(n, e.matrix), LfI.setColorAt(n, e.material.color), e.scale.setScalar(s0), n++);
+    }
+    ((LfI.count = n), (LfI.visible = n > 0), (LfI.instanceMatrix.needsUpdate = !0), (LfI.instanceColor.needsUpdate = !0));
   }
   var uc = new Zt();
   function yb(n) {
@@ -32387,9 +32401,10 @@ diffuseColor.rgb *= mix(` +
     }
     for (let t of mh) {
       if (t.t > 1) {
-        t.s.material.opacity = 0;
+        ((t.s.material.opacity = 0), (t.s.visible = !1));
         continue;
       }
+      t.s.visible = !0;
       ((t.t += n * 6), (t.s.material.opacity = Math.max(0, 1 - t.t)), t.s.scale.setScalar(0.3 + t.t * 0.6));
     }
     for (let t of fc)

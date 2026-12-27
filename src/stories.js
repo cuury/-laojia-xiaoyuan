@@ -17,7 +17,7 @@
       { id: "potato", ic: "🍠", n: "冬天洗红薯、烤红薯", kn: "洗红薯、烤红薯", place: "pool", pages: 9, run: () => WM() },
       { id: "grain", ic: "🚜", n: "爸爸开拖拉机拉粮食", kn: "爷爷开拖拉机", place: "yard", pages: 4, run: () => $M() },
       { id: "newyear", ic: "🧨", n: "过年", kn: "过年", place: "main", pages: 9, run: () => Vb() },
-      { id: "mill", ic: "🌾", n: "打麦场", kn: "打麦场", place: "mill", pages: 7, run: () => window.__eraX.play() },
+      { id: "mill", ic: "🌾", n: "打麦场", kn: "打麦场", place: "mill", pages: 8, run: () => window.__eraX.play() },
     ];
     const sceneOf = (id) => SCENES.find((x) => x.id === id);
     // 孩子讲的时候换成她的叫法：画面里的哥哥就是小时候的爸爸

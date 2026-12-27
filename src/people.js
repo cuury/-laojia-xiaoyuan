@@ -158,8 +158,8 @@
       const G = Builder(), cold = season === "cold", hot = season === "hot", kid = !!L.kid, fem = L.sex === "f";
       const skin = hex(L.skin || SKIN), lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), mul = (a, k) => a.map((v) => v * k);
       const hairC = L.gray ? lerp(hex(0x1d1815), hex(0xb4b1aa), L.gray) : hex(kid ? 0x1e1713 : 0x17130f);
-      const topHex = cold ? L.coat : hot ? (L.sex === "m" && !kid && !L.old ? 0xe9e6db : L.top) : L.top;
-      const top = hex(topHex), pants = hex(L.pants), tk = cold ? 4 : hot && L.sex === "m" && !kid ? 0 : L.pat;
+      const topHex = cold ? L.coat : hot ? (L.sex === "m" && !kid && !L.old && !L.keep ? 0xe9e6db : L.top) : L.top;
+      const top = hex(topHex), pants = hex(L.pants), tk = cold ? 4 : hot && L.sex === "m" && !kid && !L.keep ? 0 : L.pat;
       const wd = kid ? 1.17 : 1.05, fat = (cold ? 1.2 : 1) * wd, seg = LOWP ? 12 : 18, b1 = (i) => [[i, 1]], mix2 = (a, b, k) => [[a, 1 - k], [b, k]];
       const CH = BN.chest, HD = BN.head;
       const hw = fem ? 0.148 : 0.142, sw0 = (kid ? 0.158 : fem ? 0.165 : 0.186), belly = L.old || (!fem && !kid) ? 1.08 : 1;

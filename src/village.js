@@ -37,7 +37,7 @@
     };
     const len9 = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]);
     // 小时候（九十年代）还没有的房子占的地方 [中心 x, z, 半长, 半宽, cos, sin]；和 app.src.js 里 project_vertex 那几个数一致
-    const NEWB = [[117.45, -29.45, 63.15, 19.75, 1, 0], [163.6, 14.45, 22.4, 20.05, 1, 0], [126.1, 9.5, 2.75, 5.4, 1, 0], [90.5, 4.9, 6.0, 10.7, 1, 0], [125.2, 61.4, 15.9, 9.6, 0.7071, -0.7071], [-46.7, -20.2, 8.8, 10.9, 1, 0]];
+    const NEWB = [[117.45, -29.45, 63.15, 19.75, 1, 0], [163.6, 14.45, 22.4, 20.05, 1, 0], [126.1, 9.5, 2.75, 5.4, 1, 0], [90.5, 4.9, 6.0, 10.7, 1, 0], [125.2, 61.4, 15.9, 9.6, 0.7071, -0.7071], [-46.7, -20.2, 8.8, 10.9, 1, 0], /* 后面那片地，小时候也是场 */ [107.5, -59.35, 47.5, 10.35, 1, 0], [101, -79.75, 40, 10.15, 1, 0], [99, -96.6, 27, 6.8, 1, 0]];
     const inNew = (x, z, m = 0) => NEWB.some((b) => { const a = x - b[0], c = z - b[1]; return Math.abs(a * b[4] - c * b[5]) < b[2] + m && Math.abs(a * b[5] + c * b[4]) < b[3] + m; });
     const keepE = (o) => { o.position.x = 1e-4; return o; }; // 不跟着沉下去的（地面、路、电线杆）：位置稍微偏一点点，显卡里认这个
     const SEGS = []; // 走进村子时挡人的墙 [x0,z0,x1,z1]
@@ -159,6 +159,8 @@
       edge(p.d, [[2.6, 0.16], [1.6, 0.26]]);
       // 近处的田：垄沟顺着最长的那条边
       for (const f of VIL.F) { const ps = f.slice(1); let best = 0, an = 0; ps.forEach((a, i) => { const b = ps[(i + 1) % ps.length], L = len2(a, b); if (L > best) { best = L; an = Math.atan2(b[1] - a[1], b[0] - a[0]); } }); field(f[0], ps, an); }
+      // 小时候：楼房后面那片地还是场，把垄沟盖掉
+      if (window.__eraGround) { const b = [[61, -48.5], [155.4, -48.5], [155, -69.2], [141.4, -71], [140.6, -89.4], [126.6, -91], [125.6, -103.2], [72.6, -103.2], [71, -90.6], [61.4, -89.4]]; c.fillStyle = c.strokeStyle = p.m; for (const [m, a] of [[1.6, 0.35], [0.7, 0.5], [0, 0.96]]) { path(b); c.globalAlpha = a; c.lineWidth = m * 2 + 0.01; c.stroke(); c.fill(); } c.fillStyle = c.strokeStyle = p.d; path(b); c.globalAlpha = 0.22; c.fill(); }
       // 大伯家院子那块地的四边盖严，不露出一条直线
       if (inner) { const b = [[-34.5, 31.8], [3, 31.8], [3, 61], [-34.5, 61]]; c.strokeStyle = p.m; for (let i = 0; i < 9; i++) { path(b); c.globalAlpha = 0.24; c.lineWidth = 11 - i * 1.15; c.stroke(); } c.strokeStyle = p.d; for (let i = 0; i < 5; i++) { path(b); c.globalAlpha = 0.07; c.lineWidth = 7 - i * 1.2; c.stroke(); } }
       // 咱家屋后到马路这一溜：晒草、堆草垛踩出来的土场子
@@ -661,7 +663,7 @@
         if (close) { const h = ray.ray.intersectBox(n.box, hit); g = n.box.containsPoint(p) || (!!h && h.distanceTo(p) < L - 1); }
         n.m.visible = !g; n.gm.visible = g && !inStory;
       }
-      if (Ae.fog) { const k = X.walk ? 1.7 : 1 + Math.max(0, p.y - 12) / 28 + Math.max(0, L - 60) / 60; Ae.fog.near *= k; Ae.fog.far *= k; }
+      if (Ae.fog) { const k = X.walk ? 2.1 : Math.max(2.1, 1 + Math.max(0, p.y - 12) / 28 + Math.max(0, L - 60) / 60); /* 低处远一点的树别一下就白了 */ Ae.fog.near *= k; Ae.fog.far *= k; }
       const want = X.walk ? 0.1 : Math.max(0.1, Math.min(4, L * 0.012)); if (Math.abs(want - Le.near) > Le.near * 0.2 || Le.far !== 5200) { Le.near = want; Le.far = 5200; Le.updateProjectionMatrix(); }
     });
     // 天上的东西（云、太阳、月亮、星星）跟着镜头走，放到远山外面去；从高处往下看时收起来
