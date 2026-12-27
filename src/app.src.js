@@ -8540,7 +8540,7 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 	vec4 hP = modelMatrix * mvPosition;
 	mvPosition = modelViewMatrix * mvPosition;
 	float hT = clamp((-235.0 - hP.x) / 205.0, 0.0, 1.0), hD = clamp((-66.0 - hP.x) / 56.0, 0.0, 1.0);
-	if (hD > 0.0 && hP.y > -6.0) mvPosition.xyz += viewMatrix[1].xyz * (8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD));
+	if (hD > 0.0 && hP.y > -6.0 && uEra > -0.5) mvPosition.xyz += viewMatrix[1].xyz * (8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD));
 }
 gl_Position = projectionMatrix * mvPosition;`,
     y_ = `#ifdef DITHERING
@@ -17876,7 +17876,7 @@ void main() {
             Sn.setValue(O, "modelViewMatrix", K.modelViewMatrix),
             Sn.setValue(O, "normalMatrix", K.normalMatrix),
             Sn.setValue(O, "modelMatrix", K.matrixWorld),
-            Sn.setValue(O, "uEra", window.__era || 0),
+            Sn.setValue(O, "uEra", window.__pl ? -1 : window.__era || 0),
             te.isShaderMaterial || te.isRawShaderMaterial)
           ) {
             let ui = te.uniformsGroups;
@@ -33620,7 +33620,7 @@ diffuseColor.rgb *= mix(` +
   nw();
   wn.setAnimationLoop(() => {
     let n = Math.min(Wb.getDelta(), 0.05);
-    (Xb++ % 8 === 0 && yM(),
+    window.__pl || (Xb++ % 8 === 0 && yM(), // 去了姥爷家，咱村的人和牲口先歇着
       DM(n),
       LM(n),
       AM(n),
@@ -33636,9 +33636,7 @@ diffuseColor.rgb *= mix(` +
       Mb(n),
       Ab(n),
       fb(n),
-      Db(),
-      Nb(n),
-      Gb(n),
+      window.__pl || (Db(), Nb(n), Gb(n)),
       Nt && ew(n),
       qt ? GM(n) : Nt || Rt.update(),
       typeof __extraTick == "function" && __extraTick(n),

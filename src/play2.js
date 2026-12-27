@@ -606,6 +606,7 @@
     __extraTick = (dtF) => {
       prev && prev(dtF);
       const t = now(), dt = Math.min(0.1, t - last); last = t;
+      if (window.__pl) return;
       for (const f of ticks) { try { f(dt); } catch (e) { if (!window.__play2Err) { window.__play2Err = String((e && e.stack) || e); console.error(e); } } }
     };
     window.__play2 = { FIRE, stoke, FR, shakeTree, SNOW, buildSnowman, throwBall, DOG, petDog, playGame, GAME, HUNT, huntSet, found };

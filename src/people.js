@@ -577,6 +577,7 @@
     __extraTick = (dtF) => {
       prev && prev(dtF);
       const t = now(), dt = Math.min(0.1, t - last); last = t; fr++;
+      if (window.__pl) return;
       try {
         fru.setFromProjectionMatrix(pm.multiplyMatrices(Le.projectionMatrix, Le.matrixWorldInverse));
         PPL.forEach((p, i) => {

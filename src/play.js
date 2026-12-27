@@ -324,6 +324,7 @@
     __extraTick = (dtFrame) => {
       prev && prev(dtFrame);
       const t = now(), dt = Math.min(0.1, t - last); last = t;
+      if (window.__pl) return;
       try { tickPump(dt); tickFeed(); tickChat(dt); tickKid(); }
       catch (e) { if (!window.__playErr) { window.__playErr = String((e && e.stack) || e); console.error(e); } }
     };

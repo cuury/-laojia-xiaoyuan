@@ -133,9 +133,10 @@
     // 村子：照卫星图盖（village.js）
     E.noBd(); [...Bd.children].forEach((c) => Bd.remove(c));
     { const a = st(31.75), old = [[-11, -1.2, -1.5, 8.5], [a + 1.5, a + 11, 0, 9], [a + 1.5, a + 10, 13, 25], [17, 29, 30.5, 38], [-6, 7, -21, -13], [13, 25, -21, -13], [31, 43, -21, -13]]; for (let i = yn.length - 1; i >= 0; i--) if (old.some((o) => o.every((v, k) => Math.abs(v - yn[i][k]) < 0.02))) yn.splice(i, 1); }
-    const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, onSeason, rnd, hx });
-    const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx });
-    buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat });
+    const TG = [], ticksG = { push: (f) => { ticks.push(f); TG.push(f); } }; // TG：去了姥爷家也要跑的
+    const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, ticksG, onSeason, rnd, hx, VIL });
+    const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx, VIL });
+    buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat, VIL });
     buildEra({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx });
     buildCandy({ X, LOW, LIFE, rnd, H: window.__eraX.H });
     buildSnake({ X, LOW, LIFE, rnd, H: window.__eraX.H, K: window.__candy.K });
@@ -180,8 +181,8 @@
     onSeason.push((s) => { const T = { spring: [0x7f9a4c, 0.72], summer: [0x688546, 0.8], autumn: [0x9a8d52, 0.6], winter: [0x94855a, 0.5], snow: [0xf0f2f4, 0.2] }[s]; GU.uG.value.setHex(T[0]); GU.uGa.value = T[1]; GU.uSnG.value = s === "snow" ? 1 : 0; });
 
     /* ---------- 院子外面：一块块庄稼地、田埂、野草 ---------- */
-    const FIELDS = new nt(); Ae.add(FIELDS);
-    {
+    const buildFields = ({ VIL, VG, PL = 0, ROOT = Ae, onSeason }) => {
+      const FIELDS = new nt(); ROOT.add(FIELDS);
       const r = rnd(909);
       // 田按卫星图上的位置：麦田/菜地种 0 号，翻过的地一半种 0 号一半种 1 号，荒地长草
       const plots = [[], []], wild = []; let bk = 0;
@@ -218,7 +219,7 @@
         return mkInst(pts, k ? 0.95 : 1.25);
       });
       // 野草：墙根、路边、田埂
-      const gp = [], NG = LOW ? 900 : 2600;
+      const gp = [], NG = PL ? 0 : LOW ? 900 : 2600;
       const solid = [[-0.4, -0.4, 33.4, 28.5], [-37, 34.5, 4, 62], [-400, -10.3, 400, -5.1], [-0.5, -5, 6.3, 0.5]];
       for (let i = 0, t = 0; i < NG && t < NG * 14; t++) {
         let x, z; const k = r();
@@ -240,7 +241,8 @@
         crops.forEach((c, k) => { c.material.color.setHex(S[k][0]); c.material.map = S[k][1]; c.userData.uH.value = S[k][2]; });
         grass.material.color.setHex(S[2][0]); grass.userData.uH.value = S[2][1];
       });
-    }
+    };
+    buildFields({ VIL, VG, onSeason });
 
     /* ---------- 绳子上晾的：换成衣服、裤子、床单的样子 ---------- */
     if (q.laundry) {
@@ -502,12 +504,15 @@
     /* ---------- 换季、每帧 ---------- */
     const hi2 = hi;
     hi = function (n) { hi2(n); onSeason.forEach((f) => { try { f(n); } catch (e) { console.warn(e); } }); };
-    ticks.push(() => { if (X.dio && !X.walk && X.hour > 7.6 && X.hour < 16.8) Ae.background = vh; }); // 沙盘白天用素色背景，像摆在桌上
+    // 天擦黑、天蒙蒙亮：远山不能比天边还亮
+    { const lum = (c) => c.r * 0.3 + c.g * 0.59 + c.b * 0.11, mx = new Be(); ticksG.push(() => { if (X.dio) return; const U9 = (window.__pl ? P2.b.V : VG).WU; mx.copy(U9.uSkyH.value).lerp(U9.uSkyZ.value, 0.62); const l = lum(mx); for (const h of E.hills) { const c = h.material.color, k = lum(c); if (k > l * 0.9) { const t = Math.min(1, (k / Math.max(1e-4, l) - 0.9) * 2.5); c.lerp(mx, t).multiplyScalar(1 - t * (0.42 - 0.25 * h.userData.mix)); } } }); }
+    ticksG.push(() => { if (X.dio && !X.walk && X.hour > 7.6 && X.hour < 16.8) Ae.background = vh; }); // 沙盘白天用素色背景，像摆在桌上
     // 手机：不动的小块并起来画；透明的双面片只画一遍
     if (LOW) { window.__bat = buildBatch({ ticks, ids: Object.keys(q) }); Ae.traverse((o) => { const m = o.material; if (m && !Array.isArray(m) && m.transparent && m.side === 2) m.forceSinglePass = true; }); }
     ticks.push(() => LfUp());
     window.__dbg = { Dr, Rr, IM, free: Wr, hard: (x, z) => isWall(x, z), Sh: (x, z) => Sh(x, z), WALL, VG, grid: wt, wd, yn, tr, door: (i) => Hb(tr[i]), get zo() { return Zo || GO; }, go: (x, z) => FM(new w(x, 0, z), false), get room() { return wi; } };
     let err = 0; const prev = __extraTick;
-    __extraTick = (dt) => { prev && prev(dt); for (const f of ticks) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };
+    __extraTick = (dt) => { prev && prev(dt); for (const f of window.__pl ? P2.ticks() : ticks) try { f(dt); } catch (e) { if (!err) { err = 1; window.__pplErr = String((e && e.stack) || e); console.error(e); } } };
+    const P2 = buildPlace({ E, X, LOW, Kit, kitMat, litGeo, rnd, hx, VG, LIFE, TG, buildFields });
     bn.value = 9.6; bi(9.6); Ms("晴"); hi("autumn"); Ti && !qt && Fd(); VG.intro();
   }

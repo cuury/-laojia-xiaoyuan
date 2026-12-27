@@ -3,10 +3,10 @@
    * 春天嫩绿开小花，夏天疯长到齐腰，秋天发黄结穗，冬天枯倒，雪天只露出草尖。
    * 房前屋后的杂物：柴垛、砖堆、玉米秆、破盆烂桶、墙上的藤、塌了半边的老屋。
    */
-  function buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn, kitMat }) {
+  function buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn, kitMat, VIL, PL = 0, ROOT = Ae }) { // PL、VIL、ROOT：同 village.js
     const { WEEDP, roadDist, inHouse, inCore, inPoly, inYard, BANKS, PONDS, SEGS, HILL, cornersOf } = VG, { room, block, inCrop, DOORS, SPOTS, Mk } = LIFE, TAU = Math.PI * 2, hyp = Math.hypot, R = rnd(62010), rr = (a, b) => a + R() * (b - a), pick = (a) => a[(R() * a.length) | 0];
-    const G = new nt(); G.name = "weeds"; Ae.add(G);
-    const HOME = [2, 28], dHome = (x, z) => hyp(x - HOME[0], z - HOME[1]);
+    const G = new nt(); G.name = "weeds"; ROOT.add(G);
+    const HOME = PL ? VIL.HM : [2, 28], dHome = (x, z) => hyp(x - HOME[0], z - HOME[1]);
 
     const clamp9 = (v, a, b) => Math.max(a, Math.min(b, v));
     /* ---------- 哪儿能长 ---------- */
@@ -14,8 +14,8 @@
     DP.forEach((p) => { for (let i = 0; i < 3; i++) { const a = p[i], b = p[i + 1], n = Math.ceil(hyp(b[0] - a[0], b[1] - a[1]) / 1.5) + 1; for (let k = 0; k <= n; k++) { const x = a[0] + ((b[0] - a[0]) * k) / n, z = a[1] + ((b[1] - a[1]) * k) / n, q2 = Math.floor(x / 2) * 8192 + Math.floor(z / 2); (DG.get(q2) || DG.set(q2, []).get(q2)).push([x, z]); } } });
     const onPath = (x, z, r) => { const a = Math.floor(x / 2), b = Math.floor(z / 2); for (let i = a - 1; i <= a + 1; i++) for (let j = b - 1; j <= b + 1; j++) { const l = DG.get(i * 8192 + j); if (l && l.some((p) => hyp(p[0] - x, p[1] - z) < r)) return true; } return false; };
     const busy = SPOTS.filter((s) => s.kind !== "graze" && s.kind !== "bath").map((s) => (s.c ? [s.c[0], s.c[1], s.r + 0.5] : [s.mem[0].x, s.mem[0].z, 1.3])), HENP = LIFE.HEN.filter((_, i) => i % 5 === 0).map((h) => [h.cx, h.cz, 1.6]);
-    const inPond = (x, z) => PONDS.some((p) => Math.abs(p[0][0] - x) + Math.abs(p[0][1] - z) < 260 && inPoly(x, z, p)), FLD = VIL.X.map((f) => f.slice(2));
-    const SOLID = [[-0.6, -0.6, 33.6, 28.7], [-37, 31, 5, 63], [-3, -5.6, 12, 0.6]];
+    const inPond = (x, z) => PONDS.some((p) => (PL || Math.abs(p[0][0] - x) + Math.abs(p[0][1] - z) < 260) && inPoly(x, z, p)), FLD = VIL.X.map((f) => f.slice(2));
+    const SOLID = PL ? [] : [[-0.6, -0.6, 33.6, 28.7], [-37, 31, 5, 63], [-3, -5.6, 12, 0.6]];
     const okAt = (x, z, m = 0.12) => roadDist(x, z) > m && !VG.atGate(x, z, 0.2) && !inHouse(x, z) && !SOLID.some((b) => x > b[0] && x < b[2] && z > b[1] && z < b[3]) && !inYard(x, z) && !inCrop(x, z) && !inPond(x, z) && !onPath(x, z, 0.75) && !busy.some((b) => hyp(b[0] - x, b[1] - z) < b[2]) && !HENP.some((b) => hyp(b[0] - x, b[1] - z) < b[2]) && VIL.inside(x, z, 1.5);
     // 一片一片的：低频噪声大的地方草密、草高
     const hs = (a, b) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v); }, ns = (x, z) => { const a = Math.floor(x), b = Math.floor(z), f = x - a, g = z - b, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g); return (hs(a, b) * (1 - u) + hs(a + 1, b) * u) * (1 - v) + (hs(a, b + 1) * (1 - u) + hs(a + 1, b + 1) * u) * v; };
@@ -111,12 +111,12 @@
     for (const l of cells.values()) { const g = base.clone(), at = new Float32Array(l.length), im = new mi(g, mat, l.length); l.forEach(([x, z, s, k], i) => { at[i] = k; const w9 = s * (k === 1 ? 1.15 : k === 2 ? 1.5 : 1.25); o.position.set(x, 0.01, z); o.rotation.set(0, R() * 6.28, 0); o.scale.set(w9, s * (k === 1 ? 1.35 : 1), w9); o.updateMatrix(); im.setMatrixAt(i, o.matrix); const v = 0.78 + R() * 0.36; im.setColorAt(i, c.setRGB(v * (0.94 + R() * 0.12), v, v * (0.9 + R() * 0.14))); }); g.setAttribute("aT", new Ha(at, 1)); im.computeBoundingSphere(); im.boundingSphere.radius += 9; im.receiveShadow = !LOW; im.name = "weed"; G.add(im); }
 
     /* ---------- 脚下的乱草：跟着人走的一片，按一张分布图长，路上、院坝、菜地、屋里不长 ---------- */
-    const MK = document.createElement("canvas"); MK.width = MK.height = 1024; const MU = VG.fitTo(1024, VIL.P0), mT = new zs(MK); mT.colorSpace = ""; mT.generateMipmaps = false; mT.minFilter = 1006;
+    const MK = document.createElement("canvas"); MK.width = MK.height = 1024; const Q0 = PL ? VIL.P : VIL.P0, MU = VG.fitTo(1024, Q0), mT = new zs(MK); mT.colorSpace = ""; mT.generateMipmaps = false; mT.minFilter = 1006;
     { const c5 = MK.getContext("2d"); c5.fillStyle = "#000"; c5.fillRect(0, 0, 1024, 1024); c5.setTransform(...MU); c5.lineJoin = c5.lineCap = "round"; const path = (ps) => { c5.beginPath(); ps.forEach((p, i) => (i ? c5.lineTo(p[0], p[1]) : c5.moveTo(p[0], p[1]))); c5.closePath(); }, r = rnd(313), gray = (v) => { v = Math.round(v * 255); return `rgb(${v},${v},${v})`; };
-      c5.fillStyle = gray(0.4); path(VIL.P0); c5.fill(); for (let i = 0; i < 2600; i++) { const u = r(), v = r(), Q = VIL.P0, x = Q[0][0] + (Q[1][0] - Q[0][0]) * u + (Q[3][0] - Q[0][0]) * v, z = Q[0][1] + (Q[1][1] - Q[0][1]) * u + (Q[3][1] - Q[0][1]) * v; c5.globalAlpha = 0.25 + r() * 0.35; c5.fillStyle = gray(r() < 0.45 ? 0.08 : 0.5 + r() * 0.4); c5.beginPath(); c5.ellipse(x, z, 0.6 + r() * 2.6, 0.5 + r() * 1.6, r() * 3, 0, 7); c5.fill(); }
+      c5.fillStyle = gray(0.4); path(Q0); c5.fill(); for (let i = 0; i < 2600; i++) { const u = r(), v = r(), Q = Q0, x = Q[0][0] + (Q[1][0] - Q[0][0]) * u + (Q[3][0] - Q[0][0]) * v, z = Q[0][1] + (Q[1][1] - Q[0][1]) * u + (Q[3][1] - Q[0][1]) * v; c5.globalAlpha = 0.25 + r() * 0.35; c5.fillStyle = gray(r() < 0.45 ? 0.08 : 0.5 + r() * 0.4); c5.beginPath(); c5.ellipse(x, z, 0.6 + r() * 2.6, 0.5 + r() * 1.6, r() * 3, 0, 7); c5.fill(); }
       for (const [x, z, r9, k] of WEEDP) for (const f of [1.25, 1, 0.75]) { c5.globalAlpha = 0.45; c5.fillStyle = gray(0.65 + k * 0.35); c5.beginPath(); c5.arc(x, z, r9 * f, 0, 7); c5.fill(); }
       c5.globalAlpha = 1; c5.fillStyle = c5.strokeStyle = "#000"; const cut = (ps, m) => { path(ps); c5.fill(); if (m) { c5.lineWidth = m * 2; c5.stroke(); } };
-      for (const g of VIL.RP) { c5.beginPath(); for (const ps of g) { ps.forEach((p, i) => (i ? c5.lineTo(...p) : c5.moveTo(...p))); c5.closePath(); } c5.fill("evenodd"); } for (const h of VIL.H) cut(cornersOf(h[0], h[1], h[2], h[3], h[4], 0.12)); for (const y of VIL.Y) if (y[5] !== 2) cut(cornersOf(y[0], y[1], y[2], y[3], y[4], 0.02)); for (const p of PONDS) cut(p, 0.4); for (const f of VIL.F) if (f[0] === "g" || f[0] === "b" || f[0] === "s") cut(f.slice(1), 0.1); for (const f of FLD) cut(f, 0.2); cut(VIL.BK, 1); for (const b of SOLID) cut([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]);
+      for (const g of VIL.RP) { c5.beginPath(); for (const ps of g) { ps.forEach((p, i) => (i ? c5.lineTo(...p) : c5.moveTo(...p))); c5.closePath(); } c5.fill("evenodd"); } for (const h of VIL.H) cut(cornersOf(h[0], h[1], h[2], h[3], h[4], 0.12)); for (const y of VIL.Y) if (y[5] !== 2) cut(cornersOf(y[0], y[1], y[2], y[3], y[4], 0.02)); for (const p of PONDS) cut(p, 0.4); for (const f of VIL.F) if (f[0] === "g" || f[0] === "b" || f[0] === "s") cut(f.slice(1), 0.1); for (const f of FLD) cut(f, 0.2); if (VIL.BK.length) cut(VIL.BK, 1); for (const b of SOLID) cut([[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]]);
       c5.lineWidth = 1.25; for (const p of DP) { c5.beginPath(); p.forEach((q2, i) => (i ? c5.lineTo(...q2) : c5.moveTo(...q2))); c5.stroke(); } for (const k of VIL.K) { c5.beginPath(); k.slice(1).forEach((q2, i) => (i ? c5.lineTo(...q2) : c5.moveTo(...q2))); c5.lineWidth = k[0]; c5.stroke(); } for (const b of [...busy, ...HENP]) { c5.beginPath(); c5.arc(b[0], b[1], b[2] * 0.9, 0, 7); c5.fill(); } for (const u of used) if (u[2] && u[2] < 4) { c5.beginPath(); c5.arc(u[0], u[1], u[2] * 0.6, 0, 7); c5.fill(); } mT.needsUpdate = true; }
     const NC2 = LOW ? 2600 : 12000, CU = { uC: { value: new w() }, uS: { value: 30 }, uMk: { value: mT }, uMa: { value: new w(MU[0] / 1024, MU[2] / 1024, MU[4] / 1024) }, uMb: { value: new w(MU[1] / 1024, MU[3] / 1024, MU[5] / 1024) } };
     const carpet = (() => { const g = base.clone(), a = new Float32Array(NC2 * 4), b = new Float32Array(NC2 * 2), r = rnd(606); for (let i = 0; i < NC2; i++) { a.set([r(), r(), r() * 6.283, 0.7 + r() * 0.7], i * 4); const t = r(); b.set([t < 0.62 ? 0 : t < 0.86 ? 2 : 3, r()], i * 2); } g.setAttribute("aO", new Ha(a, 4)); g.setAttribute("aK2", new Ha(b, 2));
@@ -133,5 +133,5 @@
 
     onSeason.push((s) => { paintW(s); paintVine(s); uHt.value.set(...HT[s]); LV.visible = s === "autumn" || s === "winter"; LV.material.color.setHex(s === "winter" ? 0xa89a88 : 0xffffff); JB.visible = s !== "snow"; if (J1) J1.visible = s !== "summer" && s !== "spring"; });
     ticks.push(() => { const D = X.walk ? 0 : Le.position.distanceTo(Rt.target), p = X.walk ? Le.position : Rt.target; carpet.visible = D < (LOW ? 40 : 75); if (carpet.visible) { const S = X.walk ? (LOW ? 19 : 32) : clamp9(D * 1.5, 30, 80); CU.uS.value = S; const y9 = X.walk ? vi : 0; CU.uC.value.set(p.x - (X.walk ? Math.sin(y9) * S * 0.3 : 0), 0, p.z - (X.walk ? Math.cos(y9) * S * 0.3 : 0)); } uFar.value = X.walk ? (LOW ? 58 : 130) : 5000; });
-    window.__weeds = { items, W, n: W.length, junk: jn, G }; return window.__weeds;
+    const wd = { items, W, n: W.length, junk: jn, G }; if (!PL) window.__weeds = wd; return wd;
   }

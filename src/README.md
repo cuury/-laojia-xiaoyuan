@@ -11,6 +11,7 @@
 - `snake.js`：回忆「柿子蛇」重排的一版——穿柿子、拖着吓唬妹妹、爸爸拿着铁锹跑来；五页，和原来一样。
 - `batch.js`：手机上把不动的、一个颜色的小块并成一整块画，少画几百趟；谁动了就单独拎出来。
 - `vdata.js`：整个村子的平面数据（房子、院坝、路、田、水塘、树、砖坯场），照 2010 年 11 月的卫星图描的，真实比例，由 `tools/conv10.py` 生成：`python3 conv10.py ../vdata.js`。描的坐标都在 `tools/geo10.py`（单位米，改房子、改路就改这里），漏描的小房子在 `tools/hx10.json`，补的偏房、院坝、灌木在 `tools/auto10.json`，树在 `tools/trees10.json`，`tools/net.py` 把各条路接起来、路口倒圆角（要用到 `roads.py`）。 成片的高树描在 `tools/tall10.json`（种类、高矮、株距、边界），改了重新跑一遍 `conv10.py`；核实没有的房子在 `geo10.py` 里把屋顶写成 `x`。
+- `laoye.js`、`vdata2.js`：姥爷家的村子（「去姥爷家」按钮）。平面数据照 2014 年的卫星图描的，由 `tools/conv3.py` 生成：`python3 conv3.py ../vdata2.js [平面图.png]`，描的坐标在 `tools/geo3.py`（单位米，只有相对位置）。盖法和咱村共用 `village.js`、`life.js`、`weeds.js`（传 `PL = 1`），第一次去才盖；到了那边咱村整个收起来不画、不算。`laoye.js` 里另外管：水渠上的桥、底板外面的大田和远山、来回的小地图、那边的走路和镜头。
 - `village.js`：按 `vdata.js` 把村子盖起来——地势（`HILL`：路口往西的小下坡、出村的长上坡）、地面底色（随季节重画）、路、水塘和土坡、六百多栋大小房子、各家各户的灯（按时间亮灭）、院墙、树、灌木、砖坯场、沙盘底板、「全村」视角、开场从高处飞到院子。 盖房子前先让所有东西「互相让开」：屋檐不插进隔壁，院墙、树冠、灌木不穿房子。墙皮、瓦、路面的旧样子用一张无缝花纹（`polish.js` 里的 `AGE`）。水塘有倒影：把镜头翻到水面底下再画一遍，只画近处的塘。
 - `life.js`：村里的人和牲口（下地的、挑担的、老人、小孩、骑车的、拉架子车推独轮车的、手扶拖拉机、牵牛的、鸡鸭狗），沿着路网走，互相让路；几点出门在 `WANT` 里改。还有全村的雨雪、落叶、屋檐滴水、炊烟、晾的衣服、塘边水草、荷叶。 秋天马路上晒粮食的摊子在 `DRY` 里改位置。
 - `weeds.js`：村里的杂草和零碎：墙根路边、空地塘边的草（四季换颜色和高矮，跟着人走的一片脚下草）、断墙老屋、柴垛、砖堆、玉米秆、破盆桶、墙上的藤、落叶。位置是按空地随机放的，不是量出来的。
@@ -20,6 +21,6 @@
 
 ```
 npm i esbuild
-node src/build.mjs src/app.src.js src/vdata.js src/extra.js src/stories.js src/play.js src/play2.js src/people.js src/village.js src/life.js src/weeds.js src/era.js src/candy.js src/snake.js src/batch.js src/polish.js app.js
+node src/build.mjs src/app.src.js src/vdata.js src/vdata2.js src/extra.js src/stories.js src/play.js src/play2.js src/people.js src/village.js src/life.js src/weeds.js src/era.js src/candy.js src/snake.js src/laoye.js src/batch.js src/polish.js app.js
 python3 src/stamp.py .
 ```
