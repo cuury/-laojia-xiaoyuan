@@ -27120,7 +27120,7 @@ diffuseColor.rgb *= mix(` +
       (_h.innerHTML = `<h2>老家小院</h2>
     <p>布局按手绘的平面图，外观照着老照片：红砖墙、深灰瓦、前廊和砖柱，后墙标语，屋后一排白杨。北边是马路，大门在西北角，主屋坐北朝南，四间房一直通到东墙。整个院子大约 33 \xD7 28 米。</p>
     <p>可以切换春夏秋冬，点「看屋里」掀开屋顶看屋里。</p>
-    <p>点任何建筑都能看到我的理解，还能写下你的回忆。点「编辑」可以自己拖动、旋转、删除里面的东西，或用「＋ 添加」放进新东西。默认是「沙盘」效果，像桌上的小模型；点「效果」可以切到「实景」，看到四周的邻居和路。点「走进院子」可以从大门外一路走进来，这时会自动用实景。</p>`),
+    <p>点任何建筑都能看到我的理解，还能写下你的回忆。点「编辑」可以自己拖动、旋转、删除里面的东西，或用「＋ 添加」放进新东西。默认是「沙盘」效果，像桌上的小模型；点「效果」可以切到「实景」，看到四周的邻居和路。点「走进村子」，再点一下想去的地方，就能从那里走起来，整个村子都能走，这时会自动用实景。</p>`),
       (Fr.style.display = "block"));
   }
   document.getElementById("px").onclick = () => {
@@ -29131,6 +29131,33 @@ diffuseColor.rgb *= mix(` +
     vt = (n) => {
       ((qm.textContent = n), (qm.style.display = n ? "block" : "none"));
     },
+    // 回忆一页一页地放：讲故事的人按「翻页」才往下走；放录音时按录音里翻页的时间走
+    PG = { mode: null, i: 0, q: 0, cues: [], au: null, kid: !1, res: null, fast: !1, say: null },
+    tellPg = async (n) => {
+      let e = PG.i++;
+      if (PG.mode && e) await new Promise((t) => (PG.res = t));
+      PG.mode === "skip" ? vt("") : (vt(n && PG.kid && PG.say ? PG.say(n) : n), PG.mode && PG.turn && PG.turn(e, n));
+    },
+    // 放回忆的时候镜头张大一点（竖着拿的手机画面窄，要更大），放完回到原来看的地方
+    stView = null,
+    stFov = (n) => {
+      let e = Lr || Ur || Hr || Qo, t = stView;
+      if (qt) { t && ((Bs.fov = t.fov), (stView = null)); return; }
+      e && !t && (t = stView = { fov: Le.fov, p: Le.position.clone(), t: Rt.target.clone(), v: Le.fov, on: !0 });
+      if (!t) return;
+      if (Math.abs(Le.fov - t.v) > 0.01) { ((stView = null), (hn = null)); return; }
+      !e && t.on && ((t.on = !1), vn(t.t, t.p, 1.5));
+      e && (t.on = !0);
+      let i = e ? (Le.aspect < 0.9 ? 62 : 45) : t.fov;
+      ((t.v = Le.fov = Math.abs(i - Le.fov) < 0.05 ? i : Le.fov + (i - Le.fov) * Math.min(1, n * 3.5)), Le.updateProjectionMatrix(), !e && t.v === i && !hn && (stView = null));
+    },
+    pgTick = (n) => {
+      stFov(n);
+      if (!PG.mode) return (PG.fast = !1);
+      PG.mode === "play" && PG.au && (PG.au.stopped ? (PG.mode = "skip") : (PG.q = PG.cues.filter((t) => t <= PG.au.currentTime).length));
+      if (PG.res && (PG.mode === "skip" || PG.q >= PG.i - 1)) { let t = PG.res; ((PG.res = null), t()); }
+      PG.fast = PG.mode === "skip" || (!PG.res && PG.q > PG.i - 1);
+    },
     NM = P(15039014, { roughness: 0.55 }),
     Th = [];
   for (let n = 0; n < 9; n++) {
@@ -29245,7 +29272,7 @@ diffuseColor.rgb *= mix(` +
   }
   var Lr = !1;
   async function BM() {
-    if (Lr || Ur || Hr) return;
+    if (Lr || Ur || Hr || Qo) return;
     Kt && document.getElementById("bEdit").click();
     let n = document.getElementById("bStory");
     ((Lr = !0), (n.textContent = "播放中…"));
@@ -29257,7 +29284,7 @@ diffuseColor.rgb *= mix(` +
     let t = e.map((i) => q[i].children.find((s) => s.isCSS2DObject && s.element.className === "lbl")).filter(Boolean);
     (t.forEach((i) => (i.visible = !1)),
       qt || vn(new w(21.4, 0.7, 12.2), new w(24.6, 4.6, 19.2)),
-      vt("那天，哥哥用线串了一串小柿子……"),
+      await tellPg("那天，哥哥用线串了一串小柿子……"),
       await Promise.all([It("boy", [[17.2, 13.4]], 2.2), It("girl", [[22.7, 13]], 1.8), It("man", [[24.6, 9.4]], 1.8)]),
       Ln("girl", 20.5, 13.5),
       Ln("man", 22.5, 12),
@@ -29269,7 +29296,7 @@ diffuseColor.rgb *= mix(` +
       (Td = !0),
       (hh = !1),
       await Je(0.8),
-      vt("拖在地上跑，柿子一扭一扭的，像条蛇"),
+      await tellPg("拖在地上跑，柿子一扭一扭的，像条蛇"),
       await It(
         "boy",
         [
@@ -29281,7 +29308,7 @@ diffuseColor.rgb *= mix(` +
         ],
         1.7,
       ),
-      vt("妹妹吓得直往后躲，喊爸爸"),
+      await tellPg("妹妹吓得直往后躲，喊爸爸"),
       Ot("girl", nh.girl1, 1.5, 2.05),
       It(
         "boy",
@@ -29302,7 +29329,7 @@ diffuseColor.rgb *= mix(` +
       Ln("girl", 24.6, 9.6),
       Ot("girl", nh.girl2, 2.6, 2.05),
       await Je(1),
-      vt("爸爸赶忙拿着铁锹跑过来"),
+      await tellPg("爸爸赶忙拿着铁锹跑过来"),
       (Ws.visible = !0),
       Ot("man", nh.dad, 2, 2.7),
       await It(
@@ -29315,7 +29342,7 @@ diffuseColor.rgb *= mix(` +
       ),
       Ln("man", 22, 13.6),
       await Je(0.7),
-      vt(
+      await tellPg(
         "哥哥提起那串柿子，笑着说是吓唬他们的",
       ),
       (hh = !0),
@@ -29323,7 +29350,7 @@ diffuseColor.rgb *= mix(` +
       (tc = 3.2),
       Ot("boy", nh.boy, 3.4, 2.3),
       await Je(3.8),
-      vt(""),
+      await tellPg(""),
       (Td = !1),
       (hh = !1),
       (Ws.visible = !1),
@@ -29880,11 +29907,12 @@ diffuseColor.rgb *= mix(` +
       Zn("那里站不了人，换个地方点");
       return;
     }
-    ws(!0, { x: s[0], z: s[1], yaw: i });
+    let r = window.__startSpot ? window.__startSpot(s[0], s[1], i) : [s[0], s[1], i];
+    ws(!0, { x: r[0], z: r[1], yaw: r[2] });
   }
   var Fg = () => {
     let n = document.getElementById("bWalk");
-    ((n.textContent = "走进院子"), n.classList.remove("pick"));
+    ((n.textContent = "走进村子"), n.classList.remove("pick"));
   };
   function ws(n, e) {
     (!n && window.__leaveRoom && window.__leaveRoom(),
@@ -29925,7 +29953,7 @@ diffuseColor.rgb *= mix(` +
         (n.currentTarget.textContent = "点一下起点…"),
         n.currentTarget.classList.add("pick"),
         Zn(
-          "在模型上点任意一处，就从那里走进去；再点一次按钮从大门外走进",
+          "整个村子都能走：点一下想去的地方，就从那里走起来；再点一次按钮，从咱家大门口走",
         ));
     }
   };
@@ -30178,7 +30206,7 @@ diffuseColor.rgb *= mix(` +
   }
   var Ur = !1;
   async function WM() {
-    if (Lr || Ur || Hr) return;
+    if (Lr || Ur || Hr || Qo) return;
     ((Ur = !0), Kt && document.getElementById("bEdit").click(), qt && ws(!1));
     let n = document.getElementById("bStory2");
     n.textContent = "播放中…";
@@ -30202,11 +30230,11 @@ diffuseColor.rgb *= mix(` +
       s("girl", 23.6, 13.2, 0),
       s("woman", 26.65, 9, 0),
       s("man", 24.6, 9.4, 0),
-      vn(new w(27.6, 0.8, 13.4), new w(24.6, 3.6, 18.4), 1.8),
-      vt("冬天，天冷得很。哥哥要洗一筐红薯"),
+      vn(new w(26.9, 0.8, 13.2), new w(29.4, 3.4, 18), 1.8),
+      await tellPg("冬天，天冷得很。哥哥要洗一筐红薯"),
       await It("boy", [[25.8, 13.33]], 1.4),
       (q.boy.rotation.y = 0),
-      vt(
+      await tellPg(
         "先压水：一下一下压，冰凉的井水哗哗地流进水池",
       ),
       (dt.boy = { pose: "pump", red: !0 }),
@@ -30228,7 +30256,7 @@ diffuseColor.rgb *= mix(` +
       ),
       (q.boy.rotation.y = Math.PI),
       vn(new w(28.6, 0.5, 13.6), new w(30.2, 2.2, 16.3), 1.4),
-      vt(
+      await tellPg(
         "拿个旧鞋刷，泡在水里一个一个刷，小手冻得通红",
       ),
       (dt.boy = { pose: "scrub", red: !0 }),
@@ -30240,7 +30268,7 @@ diffuseColor.rgb *= mix(` +
       await Je(2.4),
       (qs.visible = !1),
       (qs.userData.follow = null),
-      vt("洗干净了，端进厨房剁成块"),
+      await tellPg("洗干净了，端进厨房剁成块"),
       (dt.boy = { pose: "carry", red: !0 }),
       Sr(Hi, "boy", 1, new w(0, -0.05, -0.14)),
       Mi(!0),
@@ -30295,7 +30323,7 @@ diffuseColor.rgb *= mix(` +
       await Je(4.4),
       clearInterval(a),
       Go.forEach((o) => (o.visible = !0)),
-      vt(
+      await tellPg(
         "一些倒进大锅给猪炖上，一些留着给家里人炖",
       ),
       (Ys.visible = !1),
@@ -30317,7 +30345,7 @@ diffuseColor.rgb *= mix(` +
       (Sd = !0),
       (dt.boy = { pose: "carry", red: !0 }),
       await Je(1.6),
-      vt(
+      await tellPg(
         "爸爸妈妈做饭，顺手把几个红薯放在灶台上烤",
       ),
       nc.forEach((o) => {
@@ -30332,7 +30360,7 @@ diffuseColor.rgb *= mix(` +
       (dt.boy = { pose: "carry", red: !0 }),
       Ot("woman", "饭快好了，红薯烤着呢", 2.6, 2),
       await Je(3),
-      vt(
+      await tellPg(
         "慢慢地，红薯皮烤得焦红，屋里一股甜香味",
       ));
     for (let o = 0; o <= 10; o++) {
@@ -30352,7 +30380,7 @@ diffuseColor.rgb *= mix(` +
       Ln("girl", 30.5, 11.4);
     }),
       await Je(1.4),
-      vt(
+      await tellPg(
         "掰开一个，里面金黄金黄的，烫手，又甜又面",
       ),
       (nc[1].visible = !1),
@@ -30366,9 +30394,9 @@ diffuseColor.rgb *= mix(` +
       Ot("girl", "我也要！", 2, 1.4),
       (dt.girl = { pose: "cheer" }),
       await Je(2.6),
-      vt("那是冬天里最暖和、最甜的味道"),
+      await tellPg("那是冬天里最暖和、最甜的味道"),
       await Je(3.2),
-      vt(""),
+      await tellPg(""),
       (Sd = !1),
       qd.forEach((o) => (o.sp.visible = !1)),
       (Xr.visible = !1),
@@ -30534,7 +30562,7 @@ diffuseColor.rgb *= mix(` +
       }),
     Hr = !1;
   async function $M() {
-    if (Lr || Ur || Hr) return;
+    if (Lr || Ur || Hr || Qo) return;
     ((Hr = !0), Kt && document.getElementById("bEdit").click(), qt && ws(!1));
     let n = document.getElementById("bStory3");
     n.textContent = "播放中…";
@@ -30567,14 +30595,14 @@ diffuseColor.rgb *= mix(` +
       q.girl.position.set(11.5, 0, 13.5),
       ["woman", "boy", "girl"].forEach(_n),
       vn(new w(3.2, 0.8, -5), new w(-7, 6.5, -17), 1.6),
-      vt(
+      await tellPg(
         "秋收的时候，爸爸开着手扶拖拉机，把地里的粮食拉回家",
       ),
       ZM(),
       await Je(1.5),
       await jm([[3.2, -3]], 2),
-      vt("突突突……从路上拐进大门"),
-      vn(new w(5, 0.8, 7), new w(-4, 7, 15), 2.2),
+      await tellPg("突突突……从路上拐进大门"),
+      vn(new w(8.2, 0.8, 7.2), new w(18.6, 6.2, 16.4), 2.2),
       await jm(
         [
           [3.2, 6.2],
@@ -30592,7 +30620,7 @@ diffuseColor.rgb *= mix(` +
       Rd(),
       (wt.dirty = !0),
       await Je(1),
-      vt(
+      await tellPg(
         "车停在院子里，爸爸妈妈一袋一袋往粮食间扛",
       ),
       (js.driver = !1),
@@ -30657,12 +30685,12 @@ diffuseColor.rgb *= mix(` +
       It("boy", [[15.3, 13.3]], 1.6),
       await Promise.all([f, d]),
       l && (await Je(0.5), (l.target = 0)),
-      vt("粮食间里，粮食袋子码得整整齐齐"),
+      await tellPg("粮食间里，粮食袋子码得整整齐齐"),
       Mi(!0),
       (hn = null),
       vn(new w(25.2, 0.5, 5.8), new w(22.2, 6.5, 12.2), 1.8),
       await Je(4.2),
-      vt(""),
+      await tellPg(""),
       Mi(e.inside),
       (hn = null),
       (js = null),
@@ -32419,7 +32447,7 @@ diffuseColor.rgb *= mix(` +
       Ln("boy", 18.35, 8.2),
       Ln("girl", 21.25, 8.2),
       vn(new w(19.9, 1.6, 7.4), new w(19.4, 3.6, 14.2), 1.8),
-      vt("腊月二十九，家家户户贴春联"),
+      await tellPg("腊月二十九，家家户户贴春联"),
       (dt.man = { pose: "cheer" }),
       await Je(1),
       (Ir.visible = !0),
@@ -32432,7 +32460,7 @@ diffuseColor.rgb *= mix(` +
       (q.man.position.y = 0),
       (q.man.userData.hands || []).forEach((c) => c.position.copy(c.userData.rest)),
       un(q.man),
-      vt("哥哥妹妹帮着把大红灯笼挂上前廊"),
+      await tellPg("哥哥妹妹帮着把大红灯笼挂上前廊"),
       (dt.boy = { pose: "cheer" }),
       (dt.girl = { pose: "cheer" }),
       Dh.forEach((c) => (c.g.visible = !0)),
@@ -32444,11 +32472,11 @@ diffuseColor.rgb *= mix(` +
         let h = q[c];
         ((h.position.y = 0), (h.userData.hands || []).forEach((f) => f.position.copy(f.userData.rest)), un(h));
       }),
-      vt("大年三十，天黑了，灯笼亮起来"),
+      await tellPg("大年三十，天黑了，灯笼亮起来"),
       vn(new w(19.9, 1.8, 7.6), new w(16.5, 4.2, 15.5), 2.5));
     for (let c = 15; c <= 20; c += 0.25) ((bn.value = c), bi(c), await Je(0.1));
     (await Je(1.5),
-      vt(
+      await tellPg(
         "一家人围着八仙桌吃年夜饭，电视里放着春晚",
       ),
       Mi(!0),
@@ -32474,7 +32502,7 @@ diffuseColor.rgb *= mix(` +
       await Je(2.6),
       Ot("woman", "新的一年，平平安安！", 2.4, 1.4),
       await Je(2.8),
-      vt("吃完饭，到院子里放鞭炮、放烟花"),
+      await tellPg("吃完饭，到院子里放鞭炮、放烟花"),
       Mi(!1),
       (hn = null),
       (Ji.visible = !1),
@@ -32513,7 +32541,7 @@ diffuseColor.rgb *= mix(` +
         let h = q[c];
         ((h.userData.hands || []).forEach((f) => f.position.copy(f.userData.rest)), un(h));
       }),
-      vt("烟花一朵接一朵，大伯家也在放"),
+      await tellPg("烟花一朵接一朵，大伯家也在放"),
       (Id = ["boy", "girl"]),
       (aa.visible = !0),
       (dt.boy = { pose: "sparkler" }),
@@ -32531,7 +32559,7 @@ diffuseColor.rgb *= mix(` +
       (Id = []),
       delete dt.boy,
       delete dt.girl,
-      vt("大年初一，一家人去大伯家拜年"),
+      await tellPg("大年初一，一家人去大伯家拜年"),
       (zt.crackG.visible = !1),
       fc.forEach((c) => (c.m.visible = !1)),
       (bn.value = 9),
@@ -32574,11 +32602,11 @@ diffuseColor.rgb *= mix(` +
       l.forEach((c, h) => Sr(c, ["boy", "girl"][h], 1, new w(0.05, 0.06, 0))),
       (dt.boy = { pose: "eat" }),
       (dt.girl = { pose: "eat" }),
-      vt("孩子们拿到压岁钱，高兴得不得了"),
+      await tellPg("孩子们拿到压岁钱，高兴得不得了"),
       await Je(3.2),
-      vt("那几年的年，现在想起来，还是暖的"),
+      await tellPg("那几年的年，现在想起来，还是暖的"),
       await Je(3.4),
-      vt(""),
+      await tellPg(""),
       l.forEach((c) => {
         ((c.userData.follow = null), Ae.remove(c));
       }),
@@ -33572,6 +33600,9 @@ diffuseColor.rgb *= mix(` +
       OM(n),
       VM(n),
       YM(n),
+      pgTick(n));
+    if (PG.fast) for (let e = 0; e < 16; e++) (OM(0.05), YM(0.05));
+    (0,
       lb(n),
       cb(n),
       Mb(n),

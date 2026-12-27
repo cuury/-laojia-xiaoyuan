@@ -327,7 +327,7 @@
       let n = 0;
       ticks.push(() => {
         if (n++ % 6) return;
-        const on = !X.walk && !X.dio && (btns.some((b) => /播放中/.test(b.textContent)) || (window.__play2 && __play2.GAME.busy) || X.show);
+        const on = !X.walk && (btns.some((b) => /播放中/.test(b.textContent)) || (window.__play2 && __play2.GAME.busy) || X.show);
         const want = new Set();
         if (on || (!X.walk && !X.dio)) {
           seg.subVectors(Rt.target, Le.position); const L = seg.length(); seg.normalize();

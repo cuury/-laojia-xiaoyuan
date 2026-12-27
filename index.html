@@ -7,6 +7,9 @@
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#e7e1d6;color:#2b2722;
     font-family:-apple-system,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif}
+  :root{color-scheme:only light}
+  input,textarea,select{color:#2b2722;-webkit-text-fill-color:#2b2722;caret-color:#2b2722}
+  ::placeholder{color:#a0968a;-webkit-text-fill-color:#a0968a;opacity:1}
   #c{position:fixed;inset:0;touch-action:none}
   .lbl{font-size:12px;padding:2px 8px;background:rgba(255,253,248,.9);border-radius:10px;
     border:1px solid rgba(60,45,30,.18);white-space:nowrap;pointer-events:auto;cursor:pointer;user-select:none;
@@ -89,7 +92,7 @@
 <div id="c"></div>
 <div id="bar">
   <button class="btn on" id="bOrbit">鸟瞰</button>
-  <button class="btn" id="bWalk">走进院子</button>
+  <button class="btn" id="bWalk">走进村子</button>
   <button class="btn" id="bLabel">标签</button>
   <button class="btn" id="bEdit">编辑</button>
   <button class="btn on" id="bDio">效果：沙盘</button>
@@ -117,6 +120,6 @@
   <button data-k="l">◀</button><button data-k="b">▼</button><button data-k="r">▶</button>
 </div>
 
-<script defer src="app.js?v=fc605884"></script>
+<script defer src="app.js?v=f0adcf67"></script>
 </body>
 </html>

@@ -556,7 +556,7 @@
     function huntSet(on) {
       HUNT.on = on; huntBtn.classList.toggle("on", on); chip.style.display = on ? "flex" : "none";
       HUNT.items.forEach((it) => { it.m.visible = on && !HUNT.found.has(it.id); it.sp.visible = false; });
-      if (on) { huntTxt(); toast("小东西藏在院子里，走近了会闪一下。找到了就点它", 4000); if (!qt) toast("点「走进院子」到处走走找，或者在鸟瞰里放大了找。东西不大，走近了会闪一下", 4500); }
+      if (on) { huntTxt(); toast("小东西藏在院子里，走近了会闪一下。找到了就点它", 4000); if (!qt) toast("点「走进村子」到处走走找，或者在鸟瞰里放大了找。东西不大，走近了会闪一下", 4500); }
     }
     huntBtn.onclick = () => huntSet(!HUNT.on);
     $("huntX").onclick = () => huntSet(false);
