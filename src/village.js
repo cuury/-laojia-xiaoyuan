@@ -231,20 +231,21 @@
       m.onBeforeCompile = (sh) => {
         Object.assign(sh.uniforms, U, WETU);
         sh.vertexShader = "varying vec3 rP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nrP = (modelMatrix * vec4(position,1.0)).xyz;");
-        sh.fragmentShader = "varying vec3 rP; uniform sampler2D uMk; uniform vec3 uMa, uMb; uniform float uMf, uSn; uniform sampler2D uAge; float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+        sh.fragmentShader = "varying vec3 rP; uniform sampler2D uMk; uniform vec3 uMa, uMb; uniform float uMf, uSn; uniform sampler2D uAge; float jl(float d, float w, float fp) { return (1.0 - smoothstep(w * 0.5, w * 0.5 + fp, d)) * min(1.0, w / max(fp, 1e-4)); } float rh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float rn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(rh(i),rh(i+vec2(1,0)),f.x),mix(rh(i+vec2(0,1)),rh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
           { vec3 h1 = vec3(rP.xz, 1.0); float dirt = uMf >= 0.0 ? uMf : 1.0 - texture2D(uMk, vec2(dot(uMa, h1), 1.0 - dot(uMb, h1))).r;
             dirt = smoothstep(0.25, 0.75, dirt + (rn(rP.xz * 1.6) - 0.5) * 0.5);
             float n1 = rn(rP.xz * 0.35), n2 = rn(rP.xz * 5.0), n3 = rn(rP.xz * 0.9 + 7.0);
             vec3 A1 = texture2D(uAge, rP.xz * 0.047).rgb, A2 = texture2D(uAge, rP.xz * 0.21 + 0.43).rgb, A3 = texture2D(uAge, rP.zx * 0.0125 + 0.2).rgb; float near = 1.0 - smoothstep(18.0, 70.0, length(vViewPosition));
             // 水泥路：发白、一块一块深浅不同，伸缩缝、裂缝，起皮露石子，补过的疤，车轮压出来的两道
             vec3 cc = diffuseColor.rgb * vec3(1.17, 1.13, 1.04) * (0.84 + 0.30 * A1.r) * (0.90 + 0.20 * mix(0.5, A2.g, near)); float mainR = step(abs(rP.z + 7.7), 2.75) * step(-62.0, rP.x) * step(rP.x, 178.0);
-            float sx = rP.x / 4.6, js = smoothstep(0.5 - (0.018 + fwidth(sx) * 0.7), 0.5, abs(fract(sx) - 0.5)) * (1.0 - smoothstep(0.08, 0.4, fwidth(sx))); float mid = 1.0 - smoothstep(0.012, 0.03 + fwidth(rP.z), abs(rP.z + 7.7 + 0.02 * (A2.r - 0.5)));
-            cc *= mix(1.0, 0.90 + 0.17 * rh(vec2(floor(sx + 0.5), step(rP.z, -7.7))), mainR); 
+            // 伸缩缝：细细一道，积了灰，断断续续
+            float sx = rP.x / 4.6, brk = (0.25 + 0.75 * smoothstep(0.34, 0.62, A2.r)) * (1.0 - 0.7 * uSn), js = jl((0.5 - abs(fract(sx) - 0.5)) * 4.6, 0.016, fwidth(rP.x) * 1.2) * brk, mid = jl(abs(rP.z + 7.7 + 0.02 * (A2.r - 0.5)), 0.012, fwidth(rP.z) * 1.2) * brk * 0.7;
+            cc *= mix(1.0, 0.96 + 0.06 * rh(vec2(floor(sx + 0.5), step(rP.z, -7.7))), mainR);
             float lane = mainR * (exp(-pow((abs(rP.z + 7.7) - 1.05) / 0.42, 2.0))); cc *= 1.0 - 0.07 * lane;
             float spall = smoothstep(0.66, 0.70, A1.r * 0.62 + A2.r * 0.42 + 0.05 * (A2.g - 0.5)); vec3 stone = mix(vec3(0.27, 0.24, 0.20), vec3(0.50, 0.47, 0.42), smoothstep(0.35, 0.75, texture2D(uAge, rP.xz * 0.9).g)); cc = mix(cc, stone, spall * 0.72);
             cc = mix(cc, cc * vec3(0.72, 0.74, 0.78), smoothstep(0.775, 0.785, A3.r + 0.03 * (A2.r - 0.5)) * 0.8); // 后来补的一块
             cc = mix(cc, cc * vec3(0.80, 0.70, 0.56), 0.75 * smoothstep(0.42, 0.72, A1.r * 0.4 + n3 * 0.55)); // 带上来的泥
-            cc *= 1.0 - 0.62 * max(max(js, mid * near) * mainR, max(A1.b, 0.75 * A2.b * step(0.52, A1.r)) * near); cc = mix(cc, vec3(0.24, 0.27, 0.13), 0.35 * mainR * js * near * step(0.55, A2.r));
+            cc *= 1.0 - max(0.34 * max(js, mid) * mainR, 0.44 * (1.0 - 0.5 * uSn) * max(A1.b, 0.75 * A2.b * step(0.52, A1.r)) * near);
             vec3 dd = diffuseColor.rgb * mix(vec3(1.3, 1.1, 0.8), vec3(1.02, 0.98, 0.92), uSn) * (0.8 + 0.3 * n1) * (0.88 + 0.2 * n2) * (0.92 + 0.14 * rn(rP.xz * 14.0)); dd *= 1.0 - 0.16 * smoothstep(0.55, 0.9, n3); dd = mix(dd, dd * 0.68, smoothstep(0.62, 0.72, A1.r * 0.6 + A2.r * 0.42) * 0.8); dd = mix(dd, vec3(0.42, 0.37, 0.30), 0.5 * near * step(0.86, texture2D(uAge, rP.xz * 0.62).g)); // 坑洼、石子
             diffuseColor.rgb = mix(cc, dd, dirt); }`);
         sh.fragmentShader = wetFrag(sh.fragmentShader, "rP.xz", "rn", "0.9");
@@ -277,16 +278,16 @@
       const g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("normal", new Qe(nor, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setAttribute("aSz", new Qe(asz, 2)); g.setIndex(idx);
       const m = P(0xcdc4b0, { side: 2, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 });
       m.onBeforeCompile = (sh) => {
-        Object.assign(sh.uniforms, WETU, { uAge: E.AGE });
+        Object.assign(sh.uniforms, WETU, { uAge: E.AGE, uSn: RSN });
         sh.vertexShader = "attribute vec2 aSz; varying vec2 yU, yS; varying vec3 yP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nyU = uv; yS = aSz; yP = (modelMatrix * vec4(position,1.0)).xyz;");
-        sh.fragmentShader = "varying vec2 yU, yS; varying vec3 yP; uniform sampler2D uAge; float yh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float yn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(yh(i),yh(i+vec2(1,0)),f.x),mix(yh(i+vec2(0,1)),yh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
-          { vec2 cell = floor(yU / 3.6), q = abs(fract(yU / 3.6) - 0.5) * 3.6; float fw = fwidth(yU.x) + fwidth(yU.y), ln = smoothstep(1.8 - 0.035 - fw, 1.8 - 0.01, max(q.x, q.y)) * (1.0 - smoothstep(0.05, 0.5, fw));
+        sh.fragmentShader = "varying vec2 yU, yS; varying vec3 yP; uniform sampler2D uAge; uniform float uSn; float jl(float d, float w, float fp) { return (1.0 - smoothstep(w * 0.5, w * 0.5 + fp, d)) * min(1.0, w / max(fp, 1e-4)); } float yh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);} float yn2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(yh(i),yh(i+vec2(1,0)),f.x),mix(yh(i+vec2(0,1)),yh(i+vec2(1,1)),f.x),f.y);}\n" + sh.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+          { vec2 cell = floor(yU / 3.6), q = abs(fract(yU / 3.6) - 0.5) * 3.6; float ln = max(jl(1.8 - q.x, 0.014, fwidth(yU.x) * 1.2), jl(1.8 - q.y, 0.014, fwidth(yU.y) * 1.2)) * (1.0 - uSn);
             vec3 A1 = texture2D(uAge, yP.xz * 0.06 + 0.61).rgb, A2 = texture2D(uAge, yP.xz * 0.27).rgb; float near = 1.0 - smoothstep(18.0, 70.0, length(vViewPosition)); vec2 e2 = min(yU, yS - yU); float ed = min(e2.x, e2.y);
             if (ed < 0.42 * smoothstep(0.42, 0.8, A2.r) + 0.05 * A2.g - 0.02) discard; // 边角磕掉了，不是一条直线
-            vec3 c = diffuseColor.rgb * (0.90 + 0.14 * yh(cell)) * (0.80 + 0.34 * A1.r) * (0.92 + 0.16 * mix(0.5, A2.g, near));
+            vec3 c = diffuseColor.rgb * (0.94 + 0.07 * yh(cell)) * (0.80 + 0.34 * A1.r) * (0.92 + 0.16 * mix(0.5, A2.g, near));
             c = mix(c, c * vec3(0.66, 0.62, 0.52), 0.8 * smoothstep(0.55, 0.72, A1.r * 0.55 + A2.r * 0.5)); float ring = abs(A1.r - 0.45); c *= 0.9 + 0.1 * smoothstep(0.0, 0.04, ring);
             c = mix(c, vec3(0.30, 0.32, 0.17), 0.55 * (1.0 - smoothstep(0.0, 1.1, ed)) * smoothstep(0.4, 0.75, A2.r)); c = mix(c, vec3(0.42, 0.34, 0.23), 0.45 * (1.0 - smoothstep(0.1, 0.9, ed)));
-            c *= 1.0 - 0.6 * max(A1.b, 0.7 * A2.b * step(0.5, A1.r)) * near; c = mix(c, vec3(0.25, 0.27, 0.14), ln * near * 0.5 * step(0.5, A2.r)); c *= 1.0 - 0.5 * ln; diffuseColor.rgb = c; }`);
+            c *= 1.0 - 0.44 * (1.0 - 0.8 * uSn) * max(A1.b, 0.7 * A2.b * step(0.5, A1.r)) * near; ln *= 0.25 + 0.75 * smoothstep(0.34, 0.62, A2.r); c *= 1.0 - 0.32 * ln; diffuseColor.rgb = c; }`);
         sh.fragmentShader = wetFrag(sh.fragmentShader, "yP.xz", "yn2", "0.7");
       };
       const mesh = new B(splitHill(g), m); mesh.receiveShadow = true; G.add(mesh);
@@ -443,6 +444,7 @@
         K.face(M, [[-x - el, ey, z + ef], [x + er, ey, z + ef], [x + er, ey + th, z + ef], [-x - el, ey + th, z + ef]], tile.map((v) => v * 0.7)); K.face(M, [[x + er, y1, -z - eb], [-x - el, y1, -z - eb], [-x - el, y1 + th, -z - eb], [x + er, y1 + th, -z - eb]], tile.map((v) => v * 0.7));
         for (const s of [1, -1]) { const g = [[s * x, H, z], [s * x, H, -z], [s * x, y1, -z]]; K.face(M, s > 0 ? g : g.reverse(), side); const xs = s > 0 ? x + er : -x - el, g2 = [[xs, ey, z + ef], [xs, y1, -z - eb], [xs, y1 + th, -z - eb], [xs, ey + th, z + ef]]; K.face(M, s > 0 ? g2 : g2.reverse(), tile.map((v) => v * 0.6)); }
         K.face(M, [[x, H, -z], [-x, H, -z], [-x, y1, -z], [x, y1, -z]], side);
+        { const at = (v) => ey + ((y1 - ey) * (z + ef - v)) / (2 * z + ef + eb), yf = at(z), yb = at(-z); if (yf > H) K.face(M, [[-x, H, z], [x, H, z], [x, yf, z], [-x, yf, z]], side); for (const s of [1, -1]) { const g = [[s * x, H, z], [s * x, y1, -z], [s * x, Math.max(yb, y1), -z], [s * x, Math.max(yf, H), z]]; K.face(M, s > 0 ? g : g.reverse(), side); } }
         return y1;
       }
       const ry = H + (steel ? Math.min(1.3, W * 0.1) : Math.min(3.1, Math.max(1.1, W * 0.24)));
@@ -452,6 +454,10 @@
         K.face(M, q4([x + er, ey, zz], [-x - el, ey, zz], [-x - el, ry, 0], [x + er, ry, 0]), hx(0x7d6c5a), [0, 0.35, s]);
         K.face(M, q4([-x - el, ey, zz], [x + er, ey, zz], [x + er, ey + th, zz], [-x - el, ey + th, zz]), tile.map((v) => v * 0.7));
         K.face(M, s > 0 ? [[x, H, z], [x, H, -z], [x, ry, 0]] : [[-x, H, -z], [-x, H, z], [-x, ry, 0]], side);
+        // 墙一直砌到瓦底下，屋檐和墙之间不透天
+        const yw = (e) => ey + ((ry - ey) * e) / (z + e), yf = yw(ef), yb = yw(eb), y9 = s > 0 ? yf : yb, zw = s * z;
+        if (y9 > H + 0.01) K.face(M, q4([-x, H, zw], [x, H, zw], [x, y9, zw], [-x, y9, zw]), side);
+        const gx = s * x, t3 = [[gx, H, z], [gx, ry, 0], [gx, yf, z]], t4 = [[gx, H, -z], [gx, yb, -z], [gx, ry, 0]]; if (yf > H + 0.01) K.face(M, s > 0 ? t3 : t3.reverse(), side); if (yb > H + 0.01) K.face(M, s > 0 ? t4 : t4.reverse(), side);
         const ex = s > 0 ? x + er : -x - el, t2 = tile.map((v) => v * 0.7), a1 = [[ex, ey, z + ef], [ex, ry, 0], [ex, ry + th, 0], [ex, ey + th, z + ef]], a2 = [[ex, ry, 0], [ex, ey, -z - eb], [ex, ey + th, -z - eb], [ex, ry + th, 0]];
         K.face(M, s > 0 ? a1 : a1.reverse(), t2); K.face(M, s > 0 ? a2 : a2.reverse(), t2);
       }
