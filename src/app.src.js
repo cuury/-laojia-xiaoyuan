@@ -26626,6 +26626,8 @@ diffuseColor.rgb *= mix(` +
         summer: "季节：夏",
         autumn: "季节：秋",
       }[n]));
+    // 换到别的季节，雪就停了
+    n !== "snow" && Xt === "下雪" && Ms("晴");
   }
   var Bd = new nt();
   Ae.add(Bd);
@@ -31464,7 +31466,8 @@ diffuseColor.rgb *= mix(` +
     for (let i of jd) i.visible = t;
     (bi(+bn.value), t && (ea.intensity *= 0.8));
   }
-  var vb = () => (xt === "snow" ? ["下雪", "阴", "晴", "大风"] : db);
+  // 只有冬天才会下雪；春夏秋的天气里没有「下雪」
+  var vb = () => (xt === "snow" ? ["下雪", "阴", "晴", "大风"] : xt === "winter" ? db : db.filter((n) => n !== "下雪"));
   document.getElementById("bWeather").onclick = () => {
     let n = vb();
     Ms(n[(n.indexOf(Xt) + 1) % n.length]);
