@@ -72,7 +72,7 @@
       const m = [x + s * 2.6, z + c * 2.6];
       for (const [, i] of cand.slice(0, 26)) { const e = [NX[i], NZ[i]]; for (const via of [m, [x + s * 1.3, z + c * 1.3], [x + s * 5.5, z + c * 5.5]]) { if (free(a, via, 0.42) && free(via, e, 0.42)) { let bad = false; for (let k = 0; k <= 12 && !bad; k++) bad = inCrop(via[0] + ((e[0] - via[0]) * k) / 12, via[1] + ((e[1] - via[1]) * k) / 12); if (!bad) { b = i; DOORS.push({ h, x, z, s, c, a, via, node: b, d: hyp(x - HOME[0], z - HOME[1]) }); break; } } } if (b >= 0) break; }
     });
-    DOORS.sort((a, b) => a.d - b.d);
+    DOORS.sort((a, b) => a.d - b.d); DOORS.forEach((d) => (d.nw = VG.inNew(d.x, d.z)));
 
     /* ---------- 小零件 ---------- */
     const VM = P(0xffffff, { vertexColors: true, roughness: 0.75, side: 2 });
@@ -281,7 +281,7 @@
       const ok = okW(g), Rm = 70 + 60 * wide; let pts = null;
       for (let k = 0; k < 7 && !pts; k++) {
         if (g.doors) {
-          const near = DOORS.filter((d) => hyp(d.x - focus[0], d.z - focus[1]) < Rm + k * 25); if (near.length < 4) continue;
+          const near = DOORS.filter((d) => !(window.__era > 0.5 && d.nw) && hyp(d.x - focus[0], d.z - focus[1]) < Rm + k * 25); if (near.length < 4) continue;
           const a = pick(near); spread(a.node, ok); const c = near.filter((d) => d !== a && DQ[d.node] > 35 && DQ[d.node] < 260); if (!c.length) continue; const b = pick(c), p = back(b.node).map((i) => [NX[i], NZ[i], NW[i]]);
           const st = (d) => [[d.x - d.s * 0.35, d.z - d.c * 0.35, 1.2], [d.a[0], d.a[1], 1.2], [d.via[0], d.via[1], 1.6]]; pts = [...st(a), ...p, ...st(b).reverse()];
         } else { // 从村外（或村那头）来，经过眼前，再往别处去
@@ -418,7 +418,7 @@
       const lf = Mk().add(new cn(0.42, 0.1, 9, 1, true).rotateX(Math.PI).translate(0, 0.03, 0), 0xffffff).tube([0, -0.5, 0], [0, -0.02, 0], 0.012, 0x7a9a50, 4).geo(), fl = Mk().ball(0, 0, 0, 0.09, 0.1, 0.09, 0xe89ab4, 7).ball(0, 0.05, 0, 0.04, 0.05, 0.04, 0xf0d070, 5).tube([0, -0.6, 0], [0, -0.05, 0], 0.01, 0x7a9a50, 4).geo(); const li = new mi(lf, VM, L.length), fi = new mi(fl, VM, L.length), c = new Be(); let nf = 0; L.forEach(([x, z, p, q2], i) => { const y = PLV[pd] - HILL(x, z); I0.position.set(x, y + 0.06 + p * 0.4, z); I0.rotation.set((q2 - 0.5) * 0.4, p * 6, (p - 0.5) * 0.4); I0.scale.setScalar(0.7 + q2 * 0.8); I0.updateMatrix(); li.setMatrixAt(i, I0.matrix); li.setColorAt(i, c.setHex(0x5a8a4a).multiplyScalar(0.8 + q2 * 0.5)); if (q2 > 0.8) { I0.position.y = y + 0.62 + p * 0.2; I0.rotation.set(0, 0, 0); I0.scale.setScalar(1); I0.updateMatrix(); fi.setMatrixAt(nf++, I0.matrix); } }); fi.count = nf; li.frustumCulled = fi.frustumCulled = false; G.add(li, fi); onSeason.push((s) => (li.visible = fi.visible = s === "summer")); }
 
     /* ---------- 晾的衣服、秋天院坝上晒的粮食 ---------- */
-    const storyNow = () => X.show || ["bStory", "bStory2", "bStory3", "bStory4"].some((i) => { const b = document.getElementById(i); return b && /播放中/.test(b.textContent); });
+    const storyNow = () => X.show || ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].some((i) => { const b = document.getElementById(i); return b && /播放中/.test(b.textContent); });
     const dry = (() => {
       const cp = [], cc = [], ch = [], ci = [], k = Mk(), r = rnd(4411), gold = []; let n = 0;
       for (const y of VIL.Y) { if (y[5] === 2) continue; const [px, pz, L, W1, a] = y, c = Math.cos(a), s = Math.sin(a), wp = (u, v) => [px + c * u + s * v, pz - s * u + c * v]; if (hyp(px - HOME[0], pz - HOME[1]) > 210) continue;
@@ -489,22 +489,22 @@
         if (!best || inCore(best.m.x, best.m.z)) return; const wall = ray.intersectObjects(Oi, false).find((h) => Vd(h.object)); if (wall && wall.distance < bd - 0.5) return; e.stopImmediatePropagation(); const kd = best.m.b && best.kind === "ox" ? "graze" : best.kind, L = SAY[kd] || SAY.old; sayAt(L[(Math.random() * L.length) | 0], () => best.m, best.m.p ? 1.95 * best.m.p.s : best.m.b ? 1.7 * best.m.b.s : 2.0); if (best.p) TALK[best.p.id] = now() + 2.2; if (kd === "dog" && Re && Un) try { Xo.bark(Mn(new w(best.m.x, 0.5, best.m.z), Re.master), Re.ac.currentTime + 0.03); } catch (er) {} }, { capture: true }); }
 
     /* ---------- 每帧 ---------- */
-    const story = ["bStory", "bStory2", "bStory3", "bStory4"].map((i) => document.getElementById(i)); let ls = 0, rnk = 0;
+    const story = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].map((i) => document.getElementById(i)); let ls = 0, rnk = 0;
     ticks.push((dt0) => {
       const dt = Math.min(0.08, dt0 || 0.016), t = now(); FR++; camP.copy(Le.position); fru.setFromProjectionMatrix(fm.multiplyMatrices(Le.projectionMatrix, Le.matrixWorldInverse));
       tickWeather(dt); dry(); umbOn = wet() || X.snow > 0;
       const f = X.walk ? Le.position : Rt.target, D = X.walk ? 0 : Le.position.distanceTo(Rt.target); wide = clamp(D / 130, 0.3, 2.2); focus[0] = clamp(f.x, -520, 520); focus[1] = clamp(f.z, -330, 600);
       const inStory = X.show || story.some((b) => b && /播放中/.test(b.textContent)), hq = Math.round(X.hour * 8) / 8 + X.season + X.weather;
-      if (hq !== sig) { const h0 = parseFloat(sig), big = !seeded || Math.abs(X.hour - h0) > 0.4 || sig.replace(/^[\d.]+/, "") !== hq.replace(/^[\d.]+/, ""); sig = hq; for (const s of SPOTS) s.want = s.on(X.hour); seed(!seeded); seeded = true; if (big) ls = t; }
+      if (hq !== sig) { const h0 = parseFloat(sig), big = !seeded || Math.abs(X.hour - h0) > 0.4 || sig.replace(/^[\d.]+/, "") !== hq.replace(/^[\d.]+/, ""); sig = hq; for (const s of SPOTS) s.want = !(window.__era > 0.5 && s.nw) && s.on(X.hour); seed(!seeded); seeded = true; if (big) ls = t; }
       nS = nB = nU = 0;
       // 走出去很远了：把看不见的几拨人挪到眼前这一片来
       if (FR % 12 === 0) { const g = GROUPS[rnk++ % GROUPS.length], lim2 = 150 + 120 * wide; if (g.on && hyp(g.x - focus[0], g.z - focus[1]) > lim2) { sph.center.set(g.x, 1, g.z); if (!fru.intersectsSphere(sph) || g.route.len - g.s < 5 || hyp(g.x - camP.x, g.z - camP.z) > 190) { drop(g); g.mem.forEach((m) => (m.live = 0)); g.wait = 0; } } }
-      for (const g of GROUPS) { if (g.on) moveGroup(g, dt, t, inStory && g.x > -75 && g.x < 95 && g.z < 4 && g.z > -20); else if ((g.wait -= dt) < 0) { g.wait = rr(2, 6); if (active(g) && plan(g)) g.mem.forEach((m) => (m.live = 0)); } }
+      for (const g of GROUPS) { if (g.on) moveGroup(g, dt, t, (inStory && g.x > -75 && g.x < 95 && g.z < 4 && g.z > -20) || !!(life.hid && life.hid(g.x, g.z))); else if ((g.wait -= dt) < 0) { g.wait = rr(2, 6); if (active(g) && plan(g)) g.mem.forEach((m) => (m.live = 0)); } }
       for (const s of SPOTS) tickSpot(s, dt, t, false);
-      tickBirds(dt, t);
+      tickBirds(dt, t); if (life.hook) life.hook(dt, t);
       shd.count = nS; shd.instanceMatrix.needsUpdate = true; shd.material.opacity = (LOW ? 0.6 : 0.36) * (1 - X.night * 0.6); beams.count = nB; beams.instanceMatrix.needsUpdate = true; beams.visible = nB > 0; umb.count = nU; umb.instanceMatrix.needsUpdate = true; umb.visible = nU > 0;
       if (bub) { const m = bub.get(); bub.o.position.set(m.x, bub.h + HILL(m.x, m.z), m.z); if (t > bub.t) { G.remove(bub.o); bub.el.remove(); bub = null; } }
     });
-    const life = { nodeAt: (i) => [NX[i], NZ[i]], block, Mk, mesh, inCrop, free, GROUPS, SPOTS, HEN, DUCK, FOLK, DOORS, room, plan, at, engine: () => { let b = null, bd = 170; for (const g of GROUPS) if ((g.kind === "moto" || g.kind === "tractor") && g.vis) { const d = hyp(g.x - Le.position.x, g.z - Le.position.z); if (d < bd) { bd = d; b = g; } } return b; } };
+    const life = { person, step, setHand, grip, sitAt, shadow, beam, bake, bike, bikeG, cartG, stoolG, VL, VM, LOOK: PP.LOOK, hat, bare, spot, sayAt, beast, dogG, moveBeast, many, span, resig: () => { sig = ""; seeded = false; }, extraEng: [], nodeAt: (i) => [NX[i], NZ[i]], block, Mk, mesh, inCrop, free, GROUPS, SPOTS, HEN, DUCK, FOLK, DOORS, room, plan, at, engine: () => { let b = null, bd = 170; for (const g of [...life.extraEng, ...GROUPS]) if ((g.kind === "moto" || g.kind === "tractor") && g.vis) { const d = hyp(g.x - Le.position.x, g.z - Le.position.z); if (d < bd) { bd = d; b = g; } } return b; } };
     window.__life = life; return life;
   }

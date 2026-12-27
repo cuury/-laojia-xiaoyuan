@@ -136,6 +136,7 @@
     const VG = buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, onSeason, rnd, hx });
     const LIFE = buildLife({ E, X, LOW, VG, ticks, onSeason, rnd, hx });
     buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat });
+    buildEra({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx });
 
     /* ---------- 远处的树：换成一簇簇叶片 ---------- */
     {
@@ -313,7 +314,7 @@
       more.p.addEventListener("click", (e) => { if (/bShow|bEdit|bInfo/.test(e.target.id)) closeAll(); });
       const mem = $("bMem").parentNode, tell = $("bTell"), time = document.querySelector(".time");
       const small = innerWidth <= 700;
-      const order = [$("bWalk"), $("bOrbit"), $("bVil"), $("bSeason"), $("bWeather"), $("bSnowman"), $("bSound"), mem, play.s, tell, more.s];
+      const order = [$("bWalk"), $("bOrbit"), $("bVil"), $("bEra"), $("bSeason"), $("bWeather"), $("bSnowman"), $("bSound"), mem, play.s, tell, more.s];
       order.forEach((n) => n && bar.appendChild(n));
       if (time) small ? more.p.prepend(time) : bar.insertBefore(time, mem);
       const kb = $("bKid"); if (kb) kb.addEventListener("click", closeAll);
@@ -322,7 +323,7 @@
 
     /* ---------- 放回忆、玩游戏时，挡在镜头前的树冠先隐去 ---------- */
     {
-      const btns = ["bStory", "bStory2", "bStory3", "bStory4"].map((i) => document.getElementById(i));
+      const btns = ["bStory", "bStory2", "bStory3", "bStory4", "bStory5"].map((i) => document.getElementById(i));
       const crowns = [...Nd, ...Od, ...zd].filter((m) => m.isInstancedMesh), hid = new Set(), seg = new w(), v = new w(), c = new w();
       let n = 0;
       ticks.push(() => {
@@ -366,8 +367,8 @@
     {
       const skip = /^(man|woman|boy|girl|chicken|duck|sow|piglet|dog|ukid|ucard|ucook|usweep|uelder|ucart|udog|uchick|uduck|upig|dahuang|laundry|linecorn|festdecor|crops|seedling|yard|road|inside|walkupper)/;
       const v = [new w(), new w(), new w()], hs = [0.5, 1.0, 1.45], box = new Zt();
-      const add = (x0, z0, x1, z1) => {
-        const s = [x0, z0, x1, z1]; WALL.n++;
+      const add = (x0, z0, x1, z1, tg) => {
+        const s = [x0, z0, x1, z1, tg]; WALL.n++;
         for (let i = Math.floor(Math.min(x0, x1)); i <= Math.floor(Math.max(x0, x1)); i++) for (let k = Math.floor(Math.min(z0, z1)); k <= Math.floor(Math.max(z0, z1)); k++) { const c = i * 4096 + k, l = WALL.H.get(c); l ? l.push(s) : WALL.H.set(c, [s]); }
       };
       const build = () => {
@@ -395,17 +396,17 @@
             }
           }
         };
-        WALL.H = OUT; for (const g of VG.SEGS) add(g[0], g[1], g[2], g[3]);
+        WALL.H = OUT; for (const g of VG.SEGS) add(g[0], g[1], g[2], g[3], g[4]); // 第五个数：1 小时候还没有的，2 只有小时候有的
         for (const id in q) if (q[id] && q[id].visible && !skip.test(id)) { leafy = !/^(gate|garden|uncle)/.test(id); q[id].traverse(cut); }
         // 屋里的床、桌、灶台另放一张表，进了屋才用
         WALL.H = IN; for (const id in q) if (id.startsWith("inside#") && q[id]) { const vis = q[id].visible; q[id].visible = true; q[id].traverse(cut); q[id].visible = vis; }
         WALL.H = OUT;
       };
       const dist = (x, z, H = OUT) => {
-        let b = 9;
+        let b = 9; const no = window.__era > 0.5 ? 1 : 2;
         for (let i = Math.floor(x - 0.4); i <= Math.floor(x + 0.4); i++) for (let k = Math.floor(z - 0.4); k <= Math.floor(z + 0.4); k++) {
           const l = H.get(i * 4096 + k); if (!l) continue;
-          for (const s of l) { const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); if (d < b) b = d; }
+          for (const s of l) { if (s[4] === no) continue; const dx = s[2] - s[0], dz = s[3] - s[1], t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz))), d = Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); if (d < b) b = d; }
         }
         return b;
       };

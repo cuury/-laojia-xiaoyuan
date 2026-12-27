@@ -8529,7 +8529,15 @@ float perspectiveDepthToViewZ( const in float depth, const in float near, const 
 #ifdef USE_INSTANCING
 	mvPosition = instanceMatrix * mvPosition;
 #endif
-{ vec4 hP = modelMatrix * mvPosition;
+{ if (uEra > 0.0 && modelMatrix[3].x == 0.0 && modelMatrix[3].z == 0.0) { // 小时候：后来才盖的房子（连院墙、烟囱、窗里的灯）沉到地下
+	#ifdef USE_INSTANCING
+		vec2 eP = instanceMatrix[3].xz;
+	#else
+		vec2 eP = mvPosition.xz;
+	#endif
+		if (eB(eP, vec4(117.45, -29.45, 63.15, 19.75), vec2(1.0000, 0.0000)) || eB(eP, vec4(163.60, 14.45, 22.40, 20.05), vec2(1.0000, 0.0000)) || eB(eP, vec4(126.10, 9.50, 2.75, 5.40), vec2(1.0000, 0.0000)) || eB(eP, vec4(90.50, 4.90, 6.00, 10.70), vec2(1.0000, 0.0000)) || eB(eP, vec4(125.20, 61.40, 15.90, 9.60), vec2(0.7071, -0.7071)) || eB(eP, vec4(-46.70, -20.20, 8.80, 10.90), vec2(1.0000, 0.0000))) mvPosition.y = uEra < 1.0 ? mvPosition.y - 13.0 * uEra : -6.0;
+	}
+	vec4 hP = modelMatrix * mvPosition;
 	mvPosition = modelViewMatrix * mvPosition;
 	float hT = clamp((-235.0 - hP.x) / 205.0, 0.0, 1.0), hD = clamp((-66.0 - hP.x) / 56.0, 0.0, 1.0);
 	if (hD > 0.0 && hP.y > -6.0) mvPosition.xyz += viewMatrix[1].xyz * (8.0 * hT * hT * (3.0 - 2.0 * hT) * (1.0 - smoothstep(45.0, 150.0, hP.z)) - 1.6 * hD * hD * (3.0 - 2.0 * hD));
@@ -13230,6 +13238,8 @@ precision ` +
           t.logarithmicDepthBuffer ? "#define USE_LOGDEPTHBUF" : "",
           t.logarithmicDepthBuffer && t.rendererExtensionFragDepth ? "#define USE_LOGDEPTHBUF_EXT" : "",
           "uniform mat4 modelMatrix;",
+          "uniform float uEra;",
+          "bool eB(vec2 p, vec4 b, vec2 r) { vec2 d = p - b.xy; return abs(d.x * r.x - d.y * r.y) < b.z && abs(d.x * r.y + d.y * r.x) < b.w; }",
           "uniform mat4 modelViewMatrix;",
           "uniform mat4 projectionMatrix;",
           "uniform mat4 viewMatrix;",
@@ -17866,6 +17876,7 @@ void main() {
             Sn.setValue(O, "modelViewMatrix", K.modelViewMatrix),
             Sn.setValue(O, "normalMatrix", K.normalMatrix),
             Sn.setValue(O, "modelMatrix", K.matrixWorld),
+            Sn.setValue(O, "uEra", window.__era || 0),
             te.isShaderMaterial || te.isRawShaderMaterial)
           ) {
             let ui = te.uniformsGroups;
@@ -27120,7 +27131,7 @@ diffuseColor.rgb *= mix(` +
       (_h.innerHTML = `<h2>老家小院</h2>
     <p>布局按手绘的平面图，外观照着老照片：红砖墙、深灰瓦、前廊和砖柱，后墙标语，屋后一排白杨。北边是马路，大门在西北角，主屋坐北朝南，四间房一直通到东墙。整个院子大约 33 \xD7 28 米。</p>
     <p>可以切换春夏秋冬，点「看屋里」掀开屋顶看屋里。</p>
-    <p>点任何建筑都能看到我的理解，还能写下你的回忆。点「编辑」可以自己拖动、旋转、删除里面的东西，或用「＋ 添加」放进新东西。默认是「沙盘」效果，像桌上的小模型；点「效果」可以切到「实景」，看到四周的邻居和路。点「走进村子」，再点一下想去的地方，就能从那里走起来，整个村子都能走，这时会自动用实景。</p>`),
+    <p>点任何建筑都能看到我的理解，还能写下你的回忆。点「编辑」可以自己拖动、旋转、删除里面的东西，或用「＋ 添加」放进新东西。默认是「沙盘」效果，像桌上的小模型；点「效果」可以切到「实景」，看到四周的邻居和路。点「走进村子」，再点一下想去的地方，就能从那里走起来，整个村子都能走，这时会自动用实景。点「年代」能在现在和小时候之间切换，小时候路口往东北那一排是打麦场。</p>`),
       (Fr.style.display = "block"));
   }
   document.getElementById("px").onclick = () => {
@@ -29141,7 +29152,7 @@ diffuseColor.rgb *= mix(` +
     // 放回忆的时候镜头张大一点（竖着拿的手机画面窄，要更大），放完回到原来看的地方
     stView = null,
     stFov = (n) => {
-      let e = Lr || Ur || Hr || Qo, t = stView;
+      let e = Lr || Ur || Hr || Qo || Mai, t = stView;
       if (qt) { t && ((Bs.fov = t.fov), (stView = null)); return; }
       e && !t && (t = stView = { fov: Le.fov, p: Le.position.clone(), t: Rt.target.clone(), v: Le.fov, on: !0 });
       if (!t) return;
@@ -29272,7 +29283,7 @@ diffuseColor.rgb *= mix(` +
   }
   var Lr = !1;
   async function BM() {
-    if (Lr || Ur || Hr || Qo) return;
+    if (Lr || Ur || Hr || Qo || Mai) return;
     Kt && document.getElementById("bEdit").click();
     let n = document.getElementById("bStory");
     ((Lr = !0), (n.textContent = "播放中…"));
@@ -30206,7 +30217,7 @@ diffuseColor.rgb *= mix(` +
   }
   var Ur = !1;
   async function WM() {
-    if (Lr || Ur || Hr || Qo) return;
+    if (Lr || Ur || Hr || Qo || Mai) return;
     ((Ur = !0), Kt && document.getElementById("bEdit").click(), qt && ws(!1));
     let n = document.getElementById("bStory2");
     n.textContent = "播放中…";
@@ -30562,7 +30573,7 @@ diffuseColor.rgb *= mix(` +
       }),
     Hr = !1;
   async function $M() {
-    if (Lr || Ur || Hr || Qo) return;
+    if (Lr || Ur || Hr || Qo || Mai) return;
     ((Hr = !0), Kt && document.getElementById("bEdit").click(), qt && ws(!1));
     let n = document.getElementById("bStory3");
     n.textContent = "播放中…";
@@ -31899,7 +31910,7 @@ diffuseColor.rgb *= mix(` +
     }
   }
   function Db() {
-    let n = (Bt > 0 || _s > 0) && !Lr && !Ur && !Hr && !(typeof Qo != "undefined" && Qo) && !Nt && !Kt && zi;
+    let n = (Bt > 0 || _s > 0) && !Lr && !Ur && !Hr && !(typeof Qo != "undefined" && (Qo || Mai)) && !Nt && !Kt && zi;
     if (n !== tg)
       if (((tg = n), (window.__shelter = n), Ve.sh && (Ve.sh.visible = !n), n)) {
         Cb.forEach((t, i) => ng(t, [19 + i * 0.85, 7.85], -Math.PI / 2));
@@ -32417,9 +32428,9 @@ diffuseColor.rgb *= mix(` +
       ep.attributes.position.needsUpdate = !0;
     }
   }
-  var Qo = !1;
+  var Qo = !1, Mai = !1; // Mai：正在放「打麦场」
   async function Vb() {
-    if (Lr || Ur || Hr || Qo) return;
+    if (Lr || Ur || Hr || Qo || Mai) return;
     ((Qo = !0), Kt && document.getElementById("bEdit").click(), qt && ws(!1));
     let n = document.getElementById("bStory4");
     n.textContent = "播放中…";

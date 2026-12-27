@@ -8,7 +8,7 @@
     const PLACES = [
       ["all", "整个院子"], ["main", "主屋"], ["kitchen", "厨房"], ["yard", "院坝"], ["pool", "压水井"],
       ["garden", "菜园"], ["persimmon", "柿子树"], ["cowshed", "牛棚"], ["pigpen", "猪圈"], ["gate", "大门"],
-      ["cellar", "地窖"], ["road", "门口马路"], ["uncle", "大伯家"], ["other", "别的"],
+      ["cellar", "地窖"], ["road", "门口马路"], ["uncle", "大伯家"], ["mill", "打麦场"], ["other", "别的"],
     ];
     // 能看着画面讲的故事：就是「回忆」里的那几段，一页一页翻
     const KID = "小丸子";
@@ -17,6 +17,7 @@
       { id: "potato", ic: "🍠", n: "冬天洗红薯、烤红薯", kn: "洗红薯、烤红薯", place: "pool", pages: 9, run: () => WM() },
       { id: "grain", ic: "🚜", n: "爸爸开拖拉机拉粮食", kn: "爷爷开拖拉机", place: "yard", pages: 4, run: () => $M() },
       { id: "newyear", ic: "🧨", n: "过年", kn: "过年", place: "main", pages: 9, run: () => Vb() },
+      { id: "mill", ic: "🌾", n: "打麦场", kn: "打麦场", place: "mill", pages: 7, run: () => window.__eraX.play() },
     ];
     const sceneOf = (id) => SCENES.find((x) => x.id === id);
     // 孩子讲的时候换成她的叫法：画面里的哥哥就是小时候的爸爸
@@ -124,7 +125,7 @@
 
     // ---------- 看着画面讲 / 看着画面听 ----------
     let sceneDone = Promise.resolve();
-    const sceneBusy = () => Lr || Ur || Hr || Qo || (window.__play2 && __play2.GAME && __play2.GAME.busy) || (window.__x && __x.show);
+    const sceneBusy = () => Lr || Ur || Hr || Qo || Mai || (window.__play2 && __play2.GAME && __play2.GAME.busy) || (window.__x && __x.show);
     function runScene(sc, o) {
       try { qt && ws(false); Kt && $("bEdit").click(); } catch (e) {}
       Object.assign(PG, { i: 0, q: 0, res: null, cues: [], au: null, kid: false, fast: false }, o);
