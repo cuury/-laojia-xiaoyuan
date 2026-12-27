@@ -13,7 +13,7 @@
     // 能看着画面讲的故事：就是「回忆」里的那几段，一页一页翻
     const KID = "小丸子";
     const SCENES = [
-      { id: "snake", ic: "🐍", n: "柿子蛇", kn: "柿子蛇", place: "yard", pages: 5, run: () => BM() },
+      { id: "snake", ic: "🐍", n: "柿子蛇", kn: "柿子蛇", place: "yard", pages: 5, run: () => window.__snake.play() },
       { id: "potato", ic: "🍠", n: "冬天洗红薯、烤红薯", kn: "洗红薯、烤红薯", place: "pool", pages: 9, run: () => WM() },
       { id: "grain", ic: "🚜", n: "爸爸开拖拉机拉粮食", kn: "爷爷开拖拉机", place: "yard", pages: 4, run: () => $M() },
       { id: "newyear", ic: "🧨", n: "过年", kn: "过年", place: "main", pages: 9, run: () => Vb() },

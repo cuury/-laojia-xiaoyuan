@@ -138,6 +138,7 @@
     buildWeeds({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx, uSn: kitMat.userData.uSn, kitMat });
     buildEra({ E, X, LOW, VG, LIFE, ticks, onSeason, rnd, hx });
     buildCandy({ X, LOW, LIFE, rnd, H: window.__eraX.H });
+    buildSnake({ X, LOW, LIFE, rnd, H: window.__eraX.H, K: window.__candy.K });
 
     /* ---------- 远处的树：换成一簇簇叶片 ---------- */
     {

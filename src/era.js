@@ -263,7 +263,7 @@
       } finally { ERA.story = null; ERA.fol = false; lastH = ""; hn = null; xt !== e0.season && hi(e0.season); Xt !== e0.weather && Ms(e0.weather); bn.value = e0.h; bi(e0.h); e0.dio && Gr(true, true); if (ERA.on !== e0.on) set(e0.on, false, true); b.textContent = "打麦场"; Mai = false; }
     }
     const full = HOMEP.len; { const b = $("bStory5"); if (b) b.onclick = () => { $("memMenu").style.display = "none"; play(); }; }
-    window.__eraX = { H: { mkPath, on, trG }, ERA, set, play, NOW: () => NOW, EG, HOMEP, HAULP, BLOOP, KLOOP, on, PLOT, OUR, KIND, carr };
+    window.__eraX = { H: { mkPath, on, trG, hold }, ERA, set, play, NOW: () => NOW, EG, HOMEP, HAULP, BLOOP, KLOOP, on, PLOT, OUR, KIND, carr };
     return window.__eraX;
   }
 

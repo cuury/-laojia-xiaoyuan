@@ -151,5 +151,5 @@
       } finally { S.id = 0; S.fol = null; Rt.minDistance = e0.md; if (O) { O.CG.visible = false; } hn = null; xt !== e0.season && hi(e0.season); Xt !== e0.weather && Ms(e0.weather); bn.value = e0.h; bi(e0.h); e0.dio && Gr(true, true); if (EX.ERA.on !== e0.era) EX.set(e0.era, false, true); b.textContent = "买糖"; Mai = false; }
     }
     { const b = $("bStory6"); if (b) b.onclick = () => { $("memMenu").style.display = "none"; play(); }; }
-    window.__candy.play = play; window.__candy.OUT = OUT;
+    window.__candy.play = play; window.__candy.K = { put, lean, look, reach, stepAt, laugh, sm, clamp }; window.__candy.OUT = OUT;
   }
