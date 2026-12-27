@@ -222,7 +222,18 @@
       const name = `老家小院-${recName(r)}-${r.who || "家里人"}-${stamp(new Date(r.when))}${r.cues && r.cues.length ? "-翻页" + r.cues.map((c) => Math.round(c)).join("_") : ""}.${ext}`.replace(/[\\/:*?"<>|\s]+/g, "");
       return new File([r.blob], name, { type: r.blob.type || "audio/webm" });
     };
+    // 电脑上不走分享窗口，直接存成文件
+    const PC = !/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) && !(navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform || ""));
+    async function saveFile(r) {
+      const f = fileOf(r); let via = null;
+      try { via = window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) {}
+      if (via) { try { await via.save({ filename: f.name, data: f }); } catch (e) { return; } }
+      else { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
+      r.sent = true; DB.put(r);
+      toastMsg("录音已经存到「下载」文件夹：" + f.name, 9000);
+    }
     async function send(r) {
+      if (PC) { await saveFile(r); render(); return; }
       const f = fileOf(r);
       const text = `老家小院的故事：${recName(r)}，${r.who || "家里人"}讲，${fmt(r.dur || 0)}${r.note ? "。" + r.note : ""}`;
       try {
@@ -272,9 +283,9 @@
         ${done ? `${lock ? `<div class="row"><button class="act go" id="tSee">▶ 看着画面听一遍</button></div>` : `<audio controls src="${R.url}"></audio>`}
           <h3>想加一句说明吗？（可以不写）</h3><input id="tNote" placeholder="比如：烧锅做饭、喂猪" value="${esc(R.note)}">
           <div class="row"><button class="act" id="tAgain">重新录</button><button class="act" id="tMore">再讲一个</button></div>
-          <div class="row"><button class="act${lock ? "" : " go"}" id="tSend">用微信发出去</button></div>` : ""}
+          <div class="row"><button class="act${lock ? "" : " go"}" id="tSend">${PC ? "存成文件" : "用微信发出去"}</button></div>` : ""}
         <div id="tList"></div>
-        <p class="note" style="padding-bottom:40px">录音存在这台${/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? "手机" : "电脑"}上，在「听故事」里随时能听。想放进模型让全家都听到，点「用微信发出去」发给做模型的人。</p>`;
+        <p class="note" style="padding-bottom:40px">录音存在这台${/Mobi|Android|iPhone|iPad/.test(navigator.userAgent) ? "手机" : "电脑"}上，在「听故事」里随时能听。想放进模型让全家都听到，点「${PC ? "存成文件" : "用微信发出去"}」发给做模型的人。</p>`;
       const on = (sel, f) => body.querySelectorAll(sel).forEach((c) => (c.onclick = () => f(c)));
       on("[data-k]", (c) => { R.kid = c.dataset.k === "1"; LS("tell.kid", R.kid ? "1" : "0"); if (R.kid && !R.scene && !R.title) R.scene = "snake"; if (!R.kid) R.scene = ""; render(); });
       on("[data-s]", (c) => { R.scene = c.dataset.s === R.scene && !R.kid ? "" : c.dataset.s; LS("tell.scene", R.scene); render(); });
@@ -298,7 +309,7 @@
       box.innerHTML = `<h3>录过的（${list.length} 段）</h3>` + list.map((r) => `
         <div class="item" data-id="${r.id}"><b>${esc(recName(r))}</b> · ${esc(r.who || "家里人")} · ${fmt(r.dur || 0)} · ${new Date(r.when).toLocaleDateString()} ${r.sent ? "· <span style='color:#2f7a3c'>已发</span>" : "· <span style='color:#b8352b'>还没发</span>"}
           ${r.note ? `<div>${esc(r.note)}</div>` : ""}
-          <div class="row"><button class="act" data-a="play">▶ 听</button><button class="act" data-a="send">用微信发</button><button class="act" data-a="del">删掉</button></div></div>`).join("");
+          <div class="row"><button class="act" data-a="play">▶ 听</button><button class="act" data-a="send">${PC ? "存成文件" : "用微信发"}</button><button class="act" data-a="del">删掉</button></div></div>`).join("");
       box.querySelectorAll(".item").forEach((el) => {
         const r = list.find((x) => x.id === el.dataset.id);
         el.querySelectorAll("button").forEach((b) => (b.onclick = () => {
@@ -357,9 +368,10 @@
         return;
       }
       const row = (s, i) => `<div class="item"><b>${esc(recName(s))}</b> · ${esc(s.who || "家里人")}${s.dur ? " · " + fmt(s.dur) : ""}${s.text || s.note ? `<div>${esc(s.text || s.note)}</div>` : ""}
-        <div class="row"><button class="act go" data-i="${i}">${sceneOf(s.scene) ? "▶ 看着画面听" : "▶ 听"}</button>${!sceneOf(s.scene) && s.place in q ? `<button class="act" data-g="${i}">去那里看看</button>` : ""}</div></div>`;
+        <div class="row"><button class="act go" data-i="${i}">${sceneOf(s.scene) ? "▶ 看着画面听" : "▶ 听"}</button>${!sceneOf(s.scene) && s.place in q ? `<button class="act" data-g="${i}">去那里看看</button>` : ""}${s.blob ? `<button class="act" data-f="${i}">存成文件</button>` : ""}</div></div>`;
       body.innerHTML = (STORIES.length ? `<h3>大家讲的</h3>` + STORIES.map(row).join("") : "") + (mine.length ? `<h3>在这里录的</h3>` + mine.map((s, i) => row(s, i + STORIES.length)).join("") : "");
       body.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => play(all[+b.dataset.i])));
+      body.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => saveFile(all[+b.dataset.f])));
       body.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { const s = all[+b.dataset.g]; close(); try { $r(s.place); } catch (e) {} play(s); }));
     }
     function placePins() {
