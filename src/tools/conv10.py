@@ -219,6 +219,7 @@ for kd,h0,h1,gap,ps in json.load(open(os.path.join(os.path.dirname(os.path.abspa
         x,z=rg.uniform(x0,x1),rg.uniform(z0,z1)
         if not qp.contains(Point(x,z)) or incore(x,z,.9) or any((x-a)**2+(z-b)**2<gap*gap for a,b in tg): continue
         tg.append((x,z)); D['TT'].append([r1(x),r1(z),r1(rg.uniform(h0,h1)),1 if kd=='m' else 0 if kd=='P' or h1<11 else kind9(x,z)])
+D['TT']+=[list(t) for t in g.TX]
 print('高树',len(D['TT']),'水杉',sum(t[3] for t in D['TT'])); D['T']=[t for t in D['T'] if not any(abs(t[0]-a)<3.4 and abs(t[1]-b)<3.4 for a,b in tg)]
 # 房前屋后的菜园子：见缝插针，不压房子、院坝、路、塘、田
 rg=np.random.default_rng(11); busy=unary_union([unary_union([Point(p).buffer(1.6) for p in tg]),HU.buffer(.9),ROADS.buffer(.9),unary_union([Polygon(corners(*y[:5])) for y in yards]).buffer(.4),WAT.buffer(3),CZ.buffer(1.5),unary_union([Polygon(f[1:]).buffer(0) for f in D['F']]+[Polygon(f[2:]).buffer(0) for f in D['X']]+[Polygon(D['BK'])]+[LineString(k[1:]).buffer(k[0]/2+.4) for k in D['K']])]); gd=0
