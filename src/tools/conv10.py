@@ -263,6 +263,11 @@ for k,(nm,e) in enumerate([('MAIN',0),('MAIN',-1),('NE2',-1),('NW1',-1),('HAM',-
 D['RE']=RE; D['RC']=[i for i,(nm,_) in enumerate([('MAIN',0),('MAIN',0),('NE2',0),('NW1',0),('HAM',0),('WSE',0),('PR',0),('NEX',0)]) if nm in('MAIN','NE2','NW1','PR')]
 D['H2']=0; del D['H2']
 print('底板',D['P'],'房子',len(D['H']),'树',len(D['T']),'路面点',sum(len(r) for q in D['RP'] for r in q),'块',len(D['RP']),'院坝',len(yards))
+for x,z,sd in g.YW:                       # 种完东西再补墙，菜地、灌木、树的位置就都不变
+    y=min(D['Y'],key=lambda y:abs(y[0]-x)+abs(y[1]-z)); assert abs(y[0]-x)+abs(y[1]-z)<1,(x,z); y[5]=1; y[6:]=[sd] if sd else []
+for k,p0,new in g.MV:                      # 院里的菜地、灌木让出进门的路
+    i=[i for i,v in enumerate(D[k]) if (v[1] if k=='F' else v[:2])==list(p0)]; assert len(i)==1,(k,p0); D[k][i[0]]=[list(q) if isinstance(q,tuple) else q for q in new]
+D['Y']+=[list(y) for y in g.YX]; D['K']+=[[k[0]]+[list(q) for q in k[1:]] for k in g.KX]
 js='''  /* 村子的平面数据：照 2010 年 11 月的卫星图描的（src/tools/conv10.py 生成），已经换算成模型坐标（米，真实比例）
    * H 房子 [x,z,长,宽,转角,屋顶,层数(,1=水泥灰外墙)]  屋顶 g灰瓦 f平顶 b蓝铁皮 w白铁皮 r暗红 o橙瓦 e红瓦 s小棚 t褐瓦
    * R 路的中线 [宽,点…]  CR 哪几条是水泥路  RP 接好路口的整张路面 [[外圈,洞…]…]  RO 伸出底板的  MC 马路中线  GD 咱家大门口的土路  RE 图外面接出去的路 [宽,点…]
