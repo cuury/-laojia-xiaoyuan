@@ -202,8 +202,21 @@ for u in np.arange(-90,90,8):
         c,s=math.cos(-.85),math.sin(-.85); p=(nur.centroid.x+u*c-v*s+rg.normal(0,.5),nur.centroid.y+u*s+v*c+rg.normal(0,.5))
         if nur.contains(Point(p)): tr.append([*p,1.5])
 D['T']=[[r1(t[0]),r1(t[1]),r1(t[2])] for t in tr if not bad(t)]
+# 成片的高大树（杨树 p、尖顶的水杉 m）：塘边、田头、村里空地。[x,z,高,种类]
+rg=np.random.default_rng(77); TB=PL.buffer(-3).difference(unary_union([ROADS.buffer(.8),WAT.buffer(.4),unary_union([Polygon(corners(*y[:5])) for y in yards]).buffer(.35),unary_union([Polygon(f[1:]).buffer(-1.2) for f in D['F']]+[Polygon(f[2:]).buffer(-1.2) for f in D['X']]),
+    unary_union([LineString(k[1:]).buffer(k[0]/2+.5) for k in D['K']]),unary_union([Polygon(corners(*h[:5])).buffer(2.75 if h[6]>1 else 1.5 if h[2]*h[3]<34 else 2.2) for h in hs])]))
+D['TT']=[]; tg=[]
+for kd,h0,h1,gap,ps in json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'tall10.json'))):
+    q=Polygon([T(p) for p in ps]).buffer(0).buffer(1).intersection(TB)
+    if q.is_empty: continue
+    x0,z0,x1,z1=q.bounds; qp=prep(q)
+    for _ in range(int(q.area*2.2)+30):
+        x,z=rg.uniform(x0,x1),rg.uniform(z0,z1)
+        if not qp.contains(Point(x,z)) or incore(x,z,.9) or any((x-a)**2+(z-b)**2<gap*gap for a,b in tg): continue
+        tg.append((x,z)); D['TT'].append([r1(x),r1(z),r1(rg.uniform(h0,h1)),0 if kd=='p' else 1])
+print('高树',len(D['TT'])); D['T']=[t for t in D['T'] if not any(abs(t[0]-a)<3.4 and abs(t[1]-b)<3.4 for a,b in tg)]
 # 房前屋后的菜园子：见缝插针，不压房子、院坝、路、塘、田
-rg=np.random.default_rng(11); busy=unary_union([HU.buffer(.9),ROADS.buffer(.9),unary_union([Polygon(corners(*y[:5])) for y in yards]).buffer(.4),WAT.buffer(3),CZ.buffer(1.5),unary_union([Polygon(f[1:]).buffer(0) for f in D['F']]+[Polygon(f[2:]).buffer(0) for f in D['X']]+[Polygon(D['BK'])]+[LineString(k[1:]).buffer(k[0]/2+.4) for k in D['K']])]); gd=0
+rg=np.random.default_rng(11); busy=unary_union([unary_union([Point(p).buffer(1.6) for p in tg]),HU.buffer(.9),ROADS.buffer(.9),unary_union([Polygon(corners(*y[:5])) for y in yards]).buffer(.4),WAT.buffer(3),CZ.buffer(1.5),unary_union([Polygon(f[1:]).buffer(0) for f in D['F']]+[Polygon(f[2:]).buffer(0) for f in D['X']]+[Polygon(D['BK'])]+[LineString(k[1:]).buffer(k[0]/2+.4) for k in D['K']])]); gd=0
 for h in hs:
     for tr_ in range(9):
         L=rg.uniform(4.5,11); W0=rg.uniform(4,7.5); sd=rg.integers(4); c,s_=math.cos(h[4]),math.sin(h[4]); off=rg.uniform(-.3,.3)
@@ -218,7 +231,7 @@ D['S']=[]
 for (x,z,r) in AU['S']:
     x,z=T((x,z)); q=Point(x,z).buffer(r*.72)
     if incore(x,z,1.6+r) or RS_.intersects(q) or HS.intersects(q) or YU.intersects(q) or FF.intersects(q) or KB.intersects(q) or WB.intersects(q): continue
-    if any(abs(x-t[0])<r and abs(z-t[1])<r for t in D['T']): continue
+    if any(abs(x-t[0])<r and abs(z-t[1])<r for t in D['T']) or any(abs(x-a)<r and abs(z-b)<r for a,b in tg): continue
     D['S'].append([r1(x),r1(z),r1(r)])
 print('灌木',len(D['S']))
 def clip(f): # 田只留底板里面的部分，不然庄稼会长到底板外面去
