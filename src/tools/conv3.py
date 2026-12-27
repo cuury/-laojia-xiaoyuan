@@ -91,6 +91,7 @@ D['X']=[[f[0],round(-yaw(f[1]),3)]+R3([T(p) for p in f[2:]]) for f in g.X]; D['F
 ch=lambda ps:Polygon(net.smooth(ps+[ps[0]],1.6)).simplify(.12).exterior.coords[:-1]
 cc=CAN.intersection(PL.buffer(-.02)); D['W']=[['c']+R3(cc.exterior.coords[:-1])]+[[w[0]]+R3([tuple(q) for q in ch([T(p) for p in w[1:]])]) for w in g.W]
 D['GP']=[[[r2(c) for c in p] for p in q.exterior.coords[:-1]] for q in PL.difference(CAN).geoms if q.area>50]; print('地面几块',[len(q) for q in D['GP']])
+CN=[LineString([T(p) for p in q]).intersection(PL) for q in(g.CANAL[:8],g.CANAL[8:][::-1])]; D['CE']=[R3(q.coords) for q in CN]          # 水渠两边的坎：北、南，都从西往东
 D['BR']=R3([T(p) for p in g.BR]); D['CL']=R3([T(p) for p in((-306,156.2),(-200,153),(-39,146.8),(0,145.2),(100,141.2),(200,136.5),(306,132))])
 D['G']=[]; D['B']=[]; D['BK']=[]; D['K']=[[k[0]]+R3(thin(net.smooth(clipl([T(p) for p in k[1:]]),2.6),4)) for k in g.K]
 KU=unary_union([LineString(k[1:]).buffer(k[0]/2+.3) for k in D['K']]); XU=unary_union([Polygon(f[2:]).buffer(0) for f in D['X']]); FU=unary_union([Polygon(f[1:]).buffer(0) for f in D['F']])
@@ -152,7 +153,7 @@ for k,(nm,e) in enumerate([('MAIN',0),('CAN',0),('CAN',1),('FW',1),('SW',1),('NB
 print('底板',D['P'],'路面点',sum(len(r) for q in D['RP'] for r in q),'块',len(D['RP']))
 D['HM']=[r1(c) for c in T((20,-40))]; D['GO']=[r1(c) for c in T((157,-224))]
 js='''  /* 姥爷家那个村子的平面数据：照 2014 年的卫星图描的（src/tools/conv3.py 生成），格式同 vdata.js；原点是村子当中。
-   * 多出来的：GP 地面（水渠把底板切成两块）  BR 桥两头  CL 水渠中线  MW 主街宽  HM 村中心  GO 南边村口；W 里的 c = 水渠 */
+   * 多出来的：GP 地面（水渠把底板切成两块）  BR 桥两头  CL 水渠中线  CE 水渠两边的坎 [北, 南]  MW 主街宽  HM 村中心  GO 南边村口；W 里的 c = 水渠 */
   var VIL2 = '''+json.dumps(D,separators=(',',':'))+''';
   VIL2.inQuad = VIL.inQuad; VIL2.inside = (x, z, m = 0) => VIL.inQuad(VIL2.P, x, z, m);
 '''

@@ -11,14 +11,33 @@
     const sky = new Set([ea, ri, ri.target, E.stars, E.moon, Yo, ...nx, ...ix, HOMEG, ROOT]), stay = (o) => sky.has(o) || o.isLight || o.isCamera;
 
     /* ---------- 水渠上的桥：窄窄一座水泥桥 ---------- */
-    function bridge(V) {
+    function bridge(V, vm) {
       const [a, b] = VIL2.BR, L = hyp(b[0] - a[0], b[1] - a[1]), h = L / 2 + 0.9, M = new ft().makeRotationY(Math.atan2(-(b[1] - a[1]), b[0] - a[0])).setPosition((a[0] + b[0]) / 2, 0, (a[1] + b[1]) / 2), K = Kit(), c = hx(0xaaa498), d = hx(0x8f8a7e), e = hx(0xbab4a6);
       K.box(M, -h, h, -0.36, 0.05, -1.75, 1.75, c, true); K.box(M, -h, h, -0.75, -0.36, -1.3, -0.95, d, true); K.box(M, -h, h, -0.75, -0.36, 0.95, 1.3, d, true);
       for (const s of [-1, 1]) { const z = s * 1.66; K.box(M, -h, h, 0.05, 0.17, z - 0.09, z + 0.09, e); for (let x = -h + 0.1; x <= h; x += (2 * h - 0.2) / Math.round(L / 2.1)) K.box(M, x - 0.07, x + 0.07, 0.17, 0.82, z - 0.07, z + 0.07, e); K.box(M, -h, h, 0.78, 0.9, z - 0.06, z + 0.06, e, true); K.box(M, -h, h, 0.42, 0.5, z - 0.045, z + 0.045, e, true); }
       for (const u of [-0.27, 0, 0.27]) { K.box(M, u * L - 0.42, u * L + 0.42, -0.98, -0.75, -1.6, 1.6, d, true); for (const z of [-0.95, 0.95]) K.box(M, u * L - 0.27, u * L + 0.27, -6, -0.98, z - 0.27, z + 0.27, d); }
       for (const s of [-1, 1]) K.box(M, Math.min(s * h, s * (h - 1.5)), Math.max(s * h, s * (h - 1.5)), -3, -0.36, -2.1, 2.1, d);
-      const m = K.mesh(kitMat); m.castShadow = !LOW; m.receiveShadow = true; m.name = "bridge"; ROOT.add(m);
+      const m = K.mesh(vm); m.castShadow = !LOW; m.receiveShadow = true; m.name = "bridge"; ROOT.add(m);
+      { const g = new jt(2 * h, 3.1).rotateX(-Math.PI / 2).translate(0, 0.056, 0); g.applyMatrix4(M); const n = 4, uv = g.attributes.uv; g.setAttribute("aSz", new Qe(Array(n * 2).fill(4000), 2)); for (let i = 0; i < n; i++) uv.setXY(i, 60 + uv.getX(i) * 2 * h, 60 + uv.getY(i) * 3.1); const t = new B(g, V.yardMat); t.receiveShadow = true; ROOT.add(t); } // 桥面：旧水泥
       const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; for (const s of [-1, 1]) V.SEGS.push([a[0] - ux * 0.8 - uz * 1.68 * s, a[1] - uz * 0.8 + ux * 1.68 * s, b[0] + ux * 0.8 - uz * 1.68 * s, b[1] + uz * 0.8 + ux * 1.68 * s]);
+    }
+
+    /* ---------- 大水渠：两边水泥板砌的坡，桥边上有下到水边的台阶 ---------- */
+    function canal(V, vm) {
+      const CS = [[-0.7, 0.03], [-0.55, 0.13], [0.3, 0.13], [0.42, 0.02], [4.9, -2.72], [6.4, -3.5]], pos = [], uv = [], sz = [], idx = []; // 剖面：[离坎几米（往渠里）, 高]
+      VIL2.CE.forEach((l0, side) => {
+        const ps = [l0[0]]; for (let i = 1; i < l0.length; i++) { const a = l0[i - 1], b = l0[i], n = Math.max(1, Math.round(hyp(b[0] - a[0], b[1] - a[1]) / 6)); for (let k = 1; k <= n; k++) ps.push([a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n]); }
+        let L = 0; const o = pos.length / 3, m = CS.length, sg = side ? -1 : 1;
+        ps.forEach((p, i) => {
+          const a = ps[Math.max(0, i - 1)], b = ps[Math.min(ps.length - 1, i + 1)], l = hyp(b[0] - a[0], b[1] - a[1]), nx = (-(b[1] - a[1]) / l) * sg, nz = ((b[0] - a[0]) / l) * sg; if (i) L += hyp(p[0] - ps[i - 1][0], p[1] - ps[i - 1][1]); let w9 = 0;
+          CS.forEach(([d, y], k) => { if (k) w9 += hyp(d - CS[k - 1][0], y - CS[k - 1][1]); pos.push(p[0] + nx * d, y, p[1] + nz * d); uv.push(40 + L, 40.4 + w9); sz.push(4000, 4000); if (i && k) { const A = o + (i - 1) * m + k - 1, C = o + i * m + k - 1; side ? idx.push(A, C, A + 1, C, C + 1, A + 1) : idx.push(A, A + 1, C, C, A + 1, C + 1); } });
+        });
+      });
+      let g = new gt(); g.setAttribute("position", new Qe(pos, 3)); g.setAttribute("uv", new Qe(uv, 2)); g.setAttribute("aSz", new Qe(sz, 2)); g.setIndex(idx); g = g.toNonIndexed(); g.computeVertexNormals(); const cm = V.yardMat.clone(); cm.onBeforeCompile = V.yardMat.onBeforeCompile; cm.polygonOffset = false; S2.push(() => cm.color.copy(V.yardMat.color)); const m = new B(g, cm); m.receiveShadow = true; m.name = "canal"; ROOT.add(m);
+      const [a, b] = VIL2.BR, L = hyp(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L, K = Kit(), M = new ft().makeRotationY(Math.atan2(-uz, ux)).setPosition(a[0] + uz * 9, 0, a[1] - ux * 9), c = hx(0xb4ae9f), d = hx(0x9c9688); // 局部 +x 朝渠里
+      for (let i = 0; i < 13; i++) { const x = 0.3 + i * 0.36, y = 0.2 - i * 0.217; K.box(M, x, x + 0.4, y - 0.6, y, -1.1, 1.1, i % 2 ? c : d); }
+      for (const z of [-1.24, 1.24]) { K.face(M, [[0.2, 0.42, z + 0.12], [5.1, -2.5, z + 0.12], [5.1, -2.5, z - 0.12], [0.2, 0.42, z - 0.12]], d); K.face(M, [[0.2, -0.4, z + 0.12], [5.1, -3.3, z + 0.12], [5.1, -2.5, z + 0.12], [0.2, 0.42, z + 0.12]], d); K.face(M, [[0.2, 0.42, z - 0.12], [5.1, -2.5, z - 0.12], [5.1, -3.3, z - 0.12], [0.2, -0.4, z - 0.12]], d); K.box(M, 0.1, 0.22, -0.4, 0.42, z - 0.12, z + 0.12, d); }
+      const st = K.mesh(vm); st.receiveShadow = true; ROOT.add(st);
     }
 
     /* ---------- 底板外面：大田、远树、别的村子、远山（实景里才看得见） ---------- */
@@ -34,7 +53,7 @@
       S2.push((s) => { const c = CV.c.getContext("2d"), k = 1024 / (2 * R), r = rnd(99), cs = COL[s]; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, 1024, 1024); c.setTransform(EAS[0] * k, EAS[1] * k, -NOR[0] * k, -NOR[1] * k, 512, 512); // 横是东，竖是南
         for (const [e, n, w9, h, vr, , t] of plots) { c.save(); c.translate(e + w9 / 2, n + h / 2); c.rotate(t); c.beginPath(); c.rect(-w9 / 2, -h / 2, w9, h); c.clip(); const D = vr ? w9 : h; for (let v = 0; v < D; ) { const q2 = 8 + r() * r() * 40; c.globalAlpha = 0.86; c.fillStyle = cs[(r() * cs.length) | 0]; vr ? c.fillRect(-w9 / 2 + v, -h / 2, q2, h) : c.fillRect(-w9 / 2, -h / 2 + v, w9, q2); v += q2; } c.restore(); } tx.needsUpdate = true; });
       // 水渠接着往两头流
-      { const cl = VIL2.CL, st2 = P(0x46645c, { roughness: 0.35 }), bk = P(0x9a8f6e, { roughness: 1 }), gw = [], gb = []; for (const [p, q2] of [[cl[0], cl[1]], [cl[cl.length - 1], cl[cl.length - 2]]]) { const l = hyp(p[0] - q2[0], p[1] - q2[1]), ux = (p[0] - q2[0]) / l, uz = (p[1] - q2[1]) / l, an = Math.atan2(-uz, ux), put = (g, w9, off, y) => { const L = 700; g.push(new xe(L, 0.02, w9).rotateY(an).translate(p[0] + ux * (L / 2 + 0.5) - uz * off, y, p[1] + uz * (L / 2 + 0.5) + ux * off)); }; put(gw, 28, 0, 0.03); put(gb, 5.5, 16.6, 0.026); put(gb, 5.5, -16.6, 0.026); } FARG.add(new B($l(gw), st2), new B($l(gb), bk)); S2.push((s) => { st2.color.setHex(s === "snow" ? 0x9aa6ab : 0x46645c); bk.color.setHex(s === "snow" ? 0xdfe0df : 0x9a8f6e); }); }
+      { const cl = VIL2.CL, st2 = P(0x46645c, { roughness: 0.35, polygonOffset: true, polygonOffsetFactor: -8, polygonOffsetUnits: -30 }), bk = P(0xb5ad9b, { roughness: 1, polygonOffset: true, polygonOffsetFactor: -7, polygonOffsetUnits: -26 }), gw = [], gb = []; for (const [p, q2] of [[cl[0], cl[1]], [cl[cl.length - 1], cl[cl.length - 2]]]) { const l = hyp(p[0] - q2[0], p[1] - q2[1]), ux = (p[0] - q2[0]) / l, uz = (p[1] - q2[1]) / l, an = Math.atan2(-uz, ux), put = (g, w9, off, y) => { const L = 700; g.push(new xe(L, 0.02, w9).rotateY(an).translate(p[0] + ux * (L / 2 - 7.6) - uz * off, y, p[1] + uz * (L / 2 - 7.6) + ux * off)); }; put(gw, 28, 0, 0.03); put(gb, 5.5, 16.6, 0.026); put(gb, 5.5, -16.6, 0.026); } FARG.add(new B($l(gw), st2), new B($l(gb), bk)); S2.push((s) => { st2.color.setHex(s === "snow" ? 0x9aa6ab : 0x46645c); bk.color.setHex(s === "snow" ? 0xdfe0df : 0xb5ad9b); }); }
       // 远树：田边一行一行的，还有别的村子那一簇一簇的
       { const T = E.trees, ls = [], r = rnd(717), road = VIL2.RE.flatMap((q2) => q2.slice(1)), ok = (x, z) => !VIL2.inside(x, z, -9) && hyp(x, z) < 900 && !road.some((p) => Math.abs(p[0] - x) + Math.abs(p[1] - z) < 9) && Math.abs((x - 170) * NOR[0] + (z + 110) * NOR[1]) > 24;
         for (let i = 0; i < (LOW ? 16 : 34); i++) { const a = r() * TAU, d = 330 + r() * 480, x = Math.cos(a) * d, z = Math.sin(a) * d, v = r() < 0.6 ? EAS : NOR, n = 7 + r() * 12; for (let k = 0; k < n; k++) { const p = [x + v[0] * k * 7.5 + r(), z + v[1] * k * 7.5 + r()]; ok(...p) && ls.push([...p, 0]); } }
@@ -48,7 +67,7 @@
 
     function build() {
       const o = { E, X, LOW, rnd, hx, VIL: VIL2, PL: 1, ROOT, ticks: T2, onSeason: S2 };
-      const V = buildVillage({ ...o, Kit, kitMat, litGeo, FARG }); bridge(V);
+      const V = buildVillage({ ...o, Kit, kitMat, litGeo, FARG }); { const vm = LIFE.VM.clone(); vm.roughness = 1; vm.side = 0; bridge(V, vm); canal(V, vm); }
       const L = buildLife({ ...o, VG: V, GEO0: LIFE.GEO });
       buildWeeds({ ...o, VG: V, LIFE: L, uSn: kitMat.userData.uSn, kitMat }); buildFields({ VIL: VIL2, VG: V, PL: 1, ROOT, onSeason: S2 }); farther(V);
       if (LOW) ROOT.traverse((m0) => { const m = m0.material; if (m && !Array.isArray(m) && m.transparent && m.side === 2) m.forceSinglePass = true; });
