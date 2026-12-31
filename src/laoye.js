@@ -142,16 +142,18 @@
       setTimeout(() => { try { if (to) more(); const [c1, t1, f1] = to ? [...EYE(), 45] : HOMEV0(), add = (v, x, z) => v.add(new w(x, 0, z)); c0.x += OG[0]; c0.z += OG[1]; t0.x += OG[0]; t0.z += OG[1]; if (to) { add(c1, OF[0], OF[1]); add(t1, OF[0], OF[1]); }
         // 从离眼下最近的那一段路飞起
         let s0 = 0, bd = 1e9; for (let i = 0; i < WAY.length; i++) { const d = hyp(WAY[i][0] - t0.x, WAY[i][1] - t0.z); if (d < bd) { bd = d; s0 = WL[i]; } } if (!to) s0 = Math.max(s0, 1); const s1 = to ? WT : 0, D = Math.abs(s1 - s0);
-        TR = { to, t: 0, T: 4 + 9 * Math.min(1, D / WT), sp: 1, c0, t0, c1, t1, f0: Le.fov, f1, s0, s1, sg: to ? 1 : -1 }; Zn(to ? "出门往西，过了田里的十字路口往北，就是姥爷家（点一下屏幕，飞快一点）" : "顺着原路往回走"); } catch (e) { console.error(e); if (!window.__pplErr) window.__pplErr = String((e && e.stack) || e); done(); Zn("没去成，再点一次试试"); } }, to && !L2 ? 90 : 0);
+        TR = { to, t: 0, T: 11 + 27 * Math.min(1, D / WT), sp: 1, c0, t0, c1, t1, f0: Le.fov, f1, s0, s1, sg: to ? 1 : -1 }; Zn(to ? "出门往西，过了田里的十字路口往北，就是姥爷家（嫌慢就点一下屏幕）" : "顺着原路往回走（嫌慢就点一下屏幕）"); } catch (e) { console.error(e); if (!window.__pplErr) window.__pplErr = String((e && e.stack) || e); done(); Zn("没去成，再点一次试试"); } }, to && !L2 ? 90 : 0);
     }
+    const pS = new w(), wayS = (s, o) => { let x = 0, z = 0; for (let i = -3; i <= 3; i++) { way(s + i * 11, pS); x += pS.x; z += pS.z; } return o.set(x / 7, 0, z / 7); }; // 拐弯抹圆
+    const cruise = (e) => { const r = 0.16, a = 2 * r * (1 - r); return e < r ? (e * e) / a : e > 1 - r ? 1 - ((1 - e) * (1 - e)) / a : (e - r / 2) / (1 - r); }; // 慢慢起步，中间匀速，慢慢停
     const done = () => { TR = null; busy = false; window.__fogK = 1; document.body.classList.remove("trip"); $("bOrbit").classList.add("on"); };
     post.push((dt) => {
-      if (!TR) return; const q = TR; q.sp += ((q.fast ? 3.4 : 1) - q.sp) * Math.min(1, dt * 4); q.t = Math.min(q.T, q.t + dt * q.sp); const u = q.t / q.T, e = clamp((u - 0.06) / 0.86, 0, 1), s = q.s0 + (q.s1 - q.s0) * (e * e * (3 - 2 * e)) , k0 = ease(q.t / 2.6), k1 = ease((q.t - (q.T - 3.4)) / 3.4), sg = q.sg, a9 = innerWidth < innerHeight;
-      way(s - sg * (a9 ? 62 : 52), pA); way(s + sg * 46, pB); way(s - sg * 20, pC); pA.lerp(pC, 0.25); pA.y = a9 ? 40 : 30; pB.y = 2;
+      if (!TR) return; const q = TR; q.sp += ((q.fast ? 3 : 1) - q.sp) * Math.min(1, dt * 2.5); q.t = Math.min(q.T, q.t + dt * q.sp); const u = q.t / q.T, e = clamp((u - 0.06) / 0.86, 0, 1), s = q.s0 + (q.s1 - q.s0) * cruise(e), n0 = Math.min(6.5, q.T * 0.4), n1 = Math.min(7.5, q.T * 0.45), k0 = ease(q.t / n0), k1 = ease((q.t - (q.T - n1)) / n1), sg = q.sg, a9 = innerWidth < innerHeight;
+      wayS(s - sg * (a9 ? 62 : 52), pA); wayS(s + sg * 46, pB); wayS(s - sg * 20, pC); pA.lerp(pC, 0.25); pA.y = a9 ? 40 : 30; pB.y = 2;
       pC.copy(q.c0).lerp(pA, k0).lerp(q.c1, k1); pD.copy(q.t0).lerp(pB, k0).lerp(q.t1, k1); Le.fov = q.f0 + (45 - q.f0) * k0 + (q.f1 - 45) * k1; Le.updateProjectionMatrix(); window.__fogK = 1 + 1.6 * k0 * (1 - k1);
       Rt.target.set(pD.x - OG[0], pD.y, pD.z - OG[1]); Le.position.set(pC.x - OG[0], pC.y, pC.z - OG[1]); Le.lookAt(Rt.target); if (q.t >= q.T) done();
     });
-    addEventListener("pointerdown", () => { if (TR && TR.t > 0.5) TR.fast = true; });
+    { let d0 = null; addEventListener("pointerdown", (e) => { d0 = TR && TR.t > 0.5 && e.isPrimary ? [e.clientX, e.clientY, performance.now()] : null; }); addEventListener("pointerup", (e) => { if (d0 && TR && e.isPrimary && hyp(e.clientX - d0[0], e.clientY - d0[1]) < 14 && performance.now() - d0[2] < 500) TR.fast = !TR.fast; d0 = null; }); } // 点一下快，再点一下慢回来；手指划到、碰到不算
 
     /* ---------- 两个村子一起看 ---------- */
     let both = false;
