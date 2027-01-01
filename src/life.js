@@ -65,12 +65,12 @@
       AT.x = rt.x[i] + (rt.x[Math.min(rt.n - 1, i + 1)] - rt.x[i]) * f - dz * q; AT.z = rt.z[i] + (rt.z[Math.min(rt.n - 1, i + 1)] - rt.z[i]) * f + dx * q; return AT;
     };
     // 哪几家的门能直接走到路上
-    const DOORS = [];
+    const DOORS = [], DJ9 = VIL.KT ? [VIL.DH, VIL.KT, VIL.XP] : []; // 大舅家那几间：院里的人在 lyj.js 里另排，不要随便冒出老人来
     VIL.H.forEach((h) => {
       if (!h.door) return; const [x, z] = h.door, s = Math.sin(h[4]), c = Math.cos(h[4]), a = [x + s * 0.75, z + c * 0.75]; if (room(a[0], a[1], 0.7) < 0.55) return;
       let b = -1, bd = 34; const cand = []; for (let i = 0; i < NX.length; i++) { const d = hyp(NX[i] - a[0], NZ[i] - a[1]); if (d < 34) cand.push([d, i]); } cand.sort((p, q2) => p[0] - q2[0]);
       const m = [x + s * 2.6, z + c * 2.6];
-      for (const [, i] of cand.slice(0, 26)) { const e = [NX[i], NZ[i]]; for (const via of [m, [x + s * 1.3, z + c * 1.3], [x + s * 5.5, z + c * 5.5]]) { if (free(a, via, 0.42) && free(via, e, 0.42)) { let bad = false; for (let k = 0; k <= 12 && !bad; k++) bad = inCrop(via[0] + ((e[0] - via[0]) * k) / 12, via[1] + ((e[1] - via[1]) * k) / 12); if (!bad) { b = i; DOORS.push({ h, x, z, s, c, a, via, node: b, d: hyp(x - HOME[0], z - HOME[1]) }); break; } } } if (b >= 0) break; }
+      for (const [, i] of cand.slice(0, 26)) { const e = [NX[i], NZ[i]]; for (const via of [m, [x + s * 1.3, z + c * 1.3], [x + s * 5.5, z + c * 5.5]]) { if (free(a, via, 0.42) && free(via, e, 0.42)) { let bad = false; for (let k = 0; k <= 12 && !bad; k++) bad = inCrop(via[0] + ((e[0] - via[0]) * k) / 12, via[1] + ((e[1] - via[1]) * k) / 12); if (!bad) { b = i; if (!DJ9.some((k) => hyp(k[0] - h[0], k[1] - h[1]) < 1)) DOORS.push({ h, x, z, s, c, a, via, node: b, d: hyp(x - HOME[0], z - HOME[1]) }); break; } } } if (b >= 0) break; }
     });
     DOORS.sort((a, b) => a.d - b.d); DOORS.forEach((d) => (d.nw = VG.inNew(d.x, d.z)));
 
@@ -239,8 +239,8 @@
     grp("porter", { v: 0.95, r: 0.45, mem: [man("porter", 1, 0, 0, holdPole)] });
     // 老人
     grp("old", { v: 0.52, mem: [man("grandpa", 0.97, 0, 0, holdStick)], slow: 1 });
-    grp("old", { v: 0.6, r: 0.6, mem: [man("grandma", 0.92, 0, -0.28), man("kidD", 0.6, 0, 0.3)], hold: 1 }); // 奶奶牵着孙女
-    if (!LOW) grp("old", { v: 0.5, mem: [man("grandma2", 0.93, 0, 0, holdStick)], slow: 1 });
+    grp("old", { v: 0.6, r: 0.6, mem: [man(PL === 1 ? "wife2" : "grandma", PL === 1 ? 0.96 : 0.92, 0, -0.28), man("kidD", 0.6, 0, 0.3)], hold: 1 }); // 奶奶牵着孙女
+    if (!LOW) grp("old", { v: 0.5, mem: [man(PL === 1 ? "grandpa" : "grandma2", 0.95, 0, 0, holdStick)], slow: 1 });
     grp("wife", { v: 0.95, r: 0.55, mem: [man("wife", 0.96, 0, -0.3, (p) => setHand(p, 0, 0.09, 1.0, -0.33)), ...(LOW ? [] : [man("wife2", 0.96, -0.15, 0.36)])], talk: 1 });
     // 上学放学、满村跑的孩子
     grp("school", { v: 1.15, r: 0.6, mem: [man("kidA", 0.76, 0, -0.32), man("kidB", 0.73, -0.3, 0.32), ...(LOW ? [] : [man("kidE", 0.7, -1.3, -0.1)])], talk: 1 });
@@ -338,7 +338,7 @@
     }
 
     /* ---------- 门口坐着的、路边聊天的、场子里玩的 ---------- */
-    const SPOTS = [], used = [];
+    const SPOTS = [], used = DJ9.map((k) => [k[0], k[1]]);
     const spot = (o) => { SPOTS.push(o); o.mem.forEach((m) => { G.add(m.p ? m.p.o : m.b ? m.b.o : m.o); }); return o; };
     const stoolG = Mk().box(-0.16, 0.16, 0.3, 0.34, -0.12, 0.12, 0x8a6a44).box(-0.13, -0.09, 0, 0.3, -0.1, -0.06, 0x6f5436).box(0.09, 0.13, 0, 0.3, -0.1, -0.06, 0x6f5436).box(-0.13, -0.09, 0, 0.3, 0.06, 0.1, 0x6f5436).box(0.09, 0.13, 0, 0.3, 0.06, 0.1, 0x6f5436).geo();
     { // 门口晒太阳、剥玉米的老人
