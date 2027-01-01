@@ -499,7 +499,7 @@
       nS = nB = nU = 0;
       // 走出去很远了：把看不见的几拨人挪到眼前这一片来
       if (FR % 12 === 0) { const g = GROUPS[rnk++ % GROUPS.length], lim2 = 150 + 120 * wide; if (g.on && hyp(g.x - focus[0], g.z - focus[1]) > lim2) { sph.center.set(g.x, 1, g.z); if (!fru.intersectsSphere(sph) || g.route.len - g.s < 5 || hyp(g.x - camP.x, g.z - camP.z) > 190) { drop(g); g.mem.forEach((m) => (m.live = 0)); g.wait = 0; } } }
-      for (const g of GROUPS) { if (g.on) moveGroup(g, dt, t, (!PL && inStory && g.x > -75 && g.x < 95 && g.z < 4 && g.z > -20) || !!(life.hid && life.hid(g.x, g.z))); else if ((g.wait -= dt) < 0) { g.wait = rr(2, 6); if (active(g) && plan(g)) g.mem.forEach((m) => (m.live = 0)); } }
+      for (const g of GROUPS) { if (g.on) moveGroup(g, dt, t, (!PL && inStory && g.x > -75 && g.x < 95 && g.z < 4 && g.z > -20) || !!(life.hid && life.hid(g.x, g.z, g))); else if ((g.wait -= dt) < 0) { g.wait = rr(2, 6); if (active(g) && plan(g)) g.mem.forEach((m) => (m.live = 0)); } }
       for (const s of SPOTS) tickSpot(s, dt, t, false);
       tickBirds(dt, t); if (life.hook) life.hook(dt, t);
       shd.count = nS; shd.instanceMatrix.needsUpdate = true; shd.material.opacity = (LOW ? 0.6 : 0.36) * (1 - X.night * 0.6); beams.count = nB; beams.instanceMatrix.needsUpdate = true; beams.visible = nB > 0; umb.count = nU; umb.instanceMatrix.needsUpdate = true; umb.visible = nU > 0;
