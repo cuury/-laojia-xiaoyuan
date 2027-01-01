@@ -212,3 +212,19 @@ js='''  /* 两个村子当中那一片：照卫星图描的（src/tools/conv4.py
 '''
 OUT=sys.argv[1] if len(sys.argv)>1 else os.path.join(HERE,'..','vdata3.js'); open(OUT,'w').write(js); print(OUT,len(js))
 
+if len(sys.argv)>3:      # 画一张对照图
+    import cv2; sys.path.insert(0,'/home/claude/ge/sf'); os.chdir('/home/claude/ge/sf'); import mid
+    e0,e1,n0,n1,Z=-1290,465,-490,850,1.15; o=mid.mos(['over4587','over2100','o14'],e0,e1,n0,n1,Z) if sys.argv[4:]==['sat'] else np.full((int((n1-n0)*Z),int((e1-e0)*Z),3),(60,90,80),np.uint8)
+    q=lambda p:(int((EN(p)[0]-e0)*Z),int((n1-EN(p)[1])*Z)); A=lambda ps:np.array([q(p) for p in ps]); sat=sys.argv[4:]==['sat']
+    if not sat:
+        for f in D['X']: cv2.fillPoly(o,[A(f[2:])],tuple(int(v) for v in rg.integers(70,130,3))); m=np.mean(f[2:],0); cv2.line(o,q(m-14*np.array([math.cos(f[1]),math.sin(f[1])])),q(m+14*np.array([math.cos(f[1]),math.sin(f[1])])),(200,220,220),1,16)
+        for f in D['F']: cv2.fillPoly(o,[A(f[1:])],{'m':(70,140,90),'g':(60,170,80),'b':(70,120,170)}[f[0]])
+        for w in D['W']: cv2.fillPoly(o,[A(w[1:])],(150,110,60))
+        for g in D['RP']: cv2.fillPoly(o,[A(r) for r in g],(190,220,235))
+    for g in D['RP']: cv2.polylines(o,[A(r) for r in g],True,(0,255,255),1,16)
+    for k in D['K']: cv2.polylines(o,[A(k[1:])],False,(150,220,240),1,16)
+    for w in D['W']: cv2.polylines(o,[A(w[1:])],True,(255,200,0),1,16)
+    for a in D['H']: cv2.polylines(o,[A(corners(*a[:5]))],True,(80,80,255),1,16)
+    for t in D['TT']: cv2.circle(o,q(t),2,(60,255,60),-1,16)
+    for g in D['GP']: cv2.polylines(o,[A(g)],True,(255,60,255),1,16)
+    cv2.polylines(o,[A(D['WAY'])],False,(0,0,255),2,16); cv2.imwrite(sys.argv[3],o,[1,88])

@@ -117,7 +117,7 @@
         for (let it = 0; it < 60; it++) { const h = houseDist(x, z, 6), w = wallDist(x, z), y9 = lineDist(x, z), g = crown(R) - h[0], g2 = 0.55 - w[0], g3 = R > 1.6 ? crown(R) + 0.9 - y9[0] : 0; if (g <= 0.02 && g2 <= 0.02 && g3 <= 0.02) break; if (g3 > 0.02 && g3 > g) { x += y9[1] * Math.min(0.35, g3); z += y9[2] * Math.min(0.35, g3); } else if (g > 0.02) { x += h[1] * Math.min(0.35, g); z += h[2] * Math.min(0.35, g); } else { x += w[1] * Math.min(0.3, g2); z += w[2] * Math.min(0.3, g2); } if (Math.hypot(x - X0, z - Z0) > 4) break; }
         const d = Math.min(houseDist(x, z, 9)[0], R > 1.6 ? lineDist(x, z)[0] - 0.8 : 9); if (d < crown(R) - 0.1) { while (R > 1.4 && crown(R) > d + 0.1) R -= 0.1; if (crown(R) > d + 0.35) { dr++; continue; } sm++; }
         if (wallDist(x, z)[0] < 0.35 || roadDist(x, z) < 0.5 || inCore(x, z, 5) || !VIL.inside(x, z, 2) || VIL.W.some((w3) => inPoly(x, z, w3.slice(1)))) { dr++; continue; } if (Math.hypot(x - X0, z - Z0) > 0.1) mv++; out.push([x, z, R]); } }
-      VIL.T = out; VIL.AT = out.concat(VIL.TT.map((t) => [t[0], t[1], 2.9])); window.__treeFix = [mv, sm, dr, out.length, VIL.TT.length]; } // AT：矮树、高树合在一起
+      VIL.T = out; VIL.AT = out.concat(VIL.TT.map((t) => [t[0], t[1], 2.9]), (VIL.HS || []).map((t) => [t[0], t[1], 3.1])); /* HS：姥爷家周围的槐树（lyj.js） */ window.__treeFix = [mv, sm, dr, out.length, VIL.TT.length]; } // AT：矮树、高树合在一起
     { const out = []; for (const [x0, z0, R0] of VIL.S) { let x = x0, z = z0, R = R0; for (let it = 0; it < 30; it++) { const h = houseDist(x, z, 5), w = wallDist(x, z), g = R * 1.15 + 0.1 - h[0], g2 = R * 1.1 - w[0]; if (g <= 0.02 && g2 <= 0.02) break; const q = g > g2 ? [g, h[1], h[2]] : [g2, w[1], w[2]]; x += q[1] * Math.min(0.3, q[0]); z += q[2] * Math.min(0.3, q[0]); if (Math.hypot(x - x0, z - z0) > 2.4) break; } R = Math.min(R, (houseDist(x, z, 5)[0] - 0.05) / 1.15, wallDist(x, z)[0] / 1.05); if (R > 0.42 && !atGate(x, z, R)) out.push([x, z, R]); } VIL.S = out; }
 
     /* ---------- 地面底色：田、院坝、踩出来的土、墙根的影子，画在画布上 ----------
@@ -149,7 +149,7 @@
       const HH = VIL.H.filter((h) => near2(h[0], h[1], 25) && !(window.__eraGround && inNew(h[0], h[1]))), box4 = (ps) => { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const a of ps) { x0 = Math.min(x0, a[0]); x1 = Math.max(x1, a[0]); z0 = Math.min(z0, a[1]); z1 = Math.max(z1, a[1]); } return [x0, x1, z0, z1]; };
       const field = (k, ps, an) => {
         const [x0, x1, z0, z1] = box4(ps), D = Math.hypot(x1 - x0, z1 - z0) / 2 + 1; if (inner && !near2((x0 + x1) / 2, (z0 + z1) / 2, D)) return;
-        c.save(); path(ps); c.globalAlpha = k === "m" ? 0.6 : k === "r" ? 0.85 : 0.95; c.fillStyle = k === "x" ? p.x[0] : k === "c" ? p.y : p[k]; c.fill(); c.clip();
+        c.save(); path(ps); c.globalAlpha = k === "m" ? 0.6 : k === "r" ? 0.85 : 0.95; c.fillStyle = k === "x" ? p.x[0] : k === "c" ? p.y : k === "v" ? p.b : p[k]; c.fill(); c.clip();
         c.translate((x0 + x1) / 2, (z0 + z1) / 2); c.rotate(an);
         if (k === "x") { let v = -D; while (v < D) { const w3 = 5 + r() * r() * 26; c.globalAlpha = 0.95; c.fillStyle = p.x[(r() * p.x.length) | 0]; c.fillRect(-D, v, D * 2, w3); c.globalAlpha = 0.25; c.fillStyle = "#2c2114"; c.fillRect(-D, v, D * 2, 0.6); v += w3; } }
         if (k !== "m" && k !== "c" && k !== "r") for (let v = -D; v < D; v += step) { c.globalAlpha = p.row * (0.5 + r() * 0.8); c.fillStyle = "#2c2114"; c.fillRect(-D, v, D * 2, step * 0.36); c.globalAlpha *= 0.6; c.fillStyle = "#fff4d8"; c.fillRect(-D, v + step * 0.5, D * 2, step * 0.28); }

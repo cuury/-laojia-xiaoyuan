@@ -23,7 +23,7 @@
     };
     const free = (a, b, r) => { const L = hyp(b[0] - a[0], b[1] - a[1]), n = Math.ceil(L / 0.4); for (let i = 0; i <= n; i++) { const t = i / Math.max(1, n); if (room(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, r + 0.05) < r) return false; } return true; };
     const inPond = (x, z) => PONDS.some((p) => inPoly(x, z, p));
-    const CROP = VIL.F.filter((f) => f[0] === "g" || f[0] === "b").map((f) => f.slice(1)), inCrop = (x, z) => CROP.some((p) => Math.abs(p[0][0] - x) + Math.abs(p[0][1] - z) < 90 && inPoly(x, z, p));
+    const CROP = VIL.F.filter((f) => f[0] === "g" || f[0] === "b" || f[0] === "v").map((f) => f.slice(1)), inCrop = (x, z) => CROP.some((p) => Math.abs(p[0][0] - x) + Math.abs(p[0][1] - z) < 90 && inPoly(x, z, p));
 
     /* ---------- 路网 ---------- */
     const NX = [], NZ = [], NW = [], NC = [], NL = [], ADJ = [], ENDS = [], NS = [];

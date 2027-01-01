@@ -32,18 +32,19 @@ CC,CW,ROADS,JN,CP=net.build(lambda x,z:T((x,z)),dict(spurs={},open=bnd,extra=[])
 cap=net.capsule(CC['MAIN'],lambda d,L:4.0); ROADM=ROADS.buffer(.5); PR=prep(ROADM)
 CAN=Polygon([T(p) for p in g.CANAL]); PONDS=[Polygon([T(p) for p in w[1:]]).buffer(0) for w in g.W]; WAT=unary_union([CAN]+PONDS); WB=WAT.buffer(2.0)
 # ---------- 房子 ----------
-rg=np.random.default_rng(1988); hs=[]; src=[]; FIX=set(); SPC=set()
+rg=np.random.default_rng(1988); hs=[]; src=[]; FIX=set(); SPC=set(); SK={}
 for i,(e,n,L,W0,a,rf,fl) in enumerate(g.H):
-    x,z=T((e,n)); u=rg.random(); v=rg.random(); new=i>=g.N14; ly=rf=='LY'
-    if ly: rf='g'; FIX.add(i); SPC.add(i)      # 姥爷家两栋：位置不许动，样子另外做（lyj.js）
+    x,z=T((e,n)); u=rg.random(); v=rg.random(); new=i>=g.N14; ly=rf if rf in('LY','DJ','KT','XP') else ''
+    if ly: rf='g'; FIX.add(i); SPC.add(i); SK[i]=ly      # 姥爷家两栋、大舅家两栋：位置不许动，样子另外做（lyj.js）
     # 小时候的样子：铁皮顶、平顶多半是后来的，换成瓦顶；楼房只留几栋
     if rf in 'rbw' and not new: rf='t' if u<.5 else 'g'
     if rf=='f' and not new: rf='f' if u<.16 and fl<2 else 'g'
     if fl>1 and not new: fl=2 if v<.4 else 1
     side=W0>L*1.15 and L<9
-    if side or ly: L,W0,a=W0,L,a+90
+    if side and not ly or ly in('LY','DJ'): L,W0,a=W0,L,a+90
     y=yaw(a); f=(math.sin(y),math.cos(y))
-    if ly: y=yaw(a); y=y if (math.sin(y)*ex[0]+math.cos(y)*ez[0]>0)==(e<113) else y+math.pi      # 砖瓦房门朝东、土坯房门朝西，当中是院子
+    if ly in('KT','XP'): y=yaw(a); y=y if math.sin(y)*SOUTH[0]+math.cos(y)*SOUTH[1]>0 else y+math.pi
+    elif ly: y=yaw(a); y=y if (math.sin(y)*ex[0]+math.cos(y)*ez[0]>0)==(e<113) else y+math.pi      # 砖瓦房门朝东、土坯房门朝西，当中是院子
     elif side:      # 厢房朝院子开门：看哪边离大房子近
         big=[T(h[:2]) for h in g.H if h[2]*h[3]>60 and h[2]>=h[3]*.95]; b=min(big,key=lambda b:math.hypot(b[0]-x,b[1]-z)); s=f[0]*(b[0]-x)+f[1]*(b[1]-z)
         if s<0: y+=math.pi
@@ -94,10 +95,10 @@ for i,h in enumerate(hs):
     if wl is None: continue
     if wl==0 and d<4.4: wl=2
     YP.append(P); yards.append([r1(q[0]),r1(q[1]),r1(L if wl==0 else L+.1),r1(d),round(y,3),wl]+([0] if wl==2 else []))
-print('院子',len(yards),'泥地围墙',sum(y[5]==2 for y in yards)); YU=unary_union(YP)
+print('院子',len(yards),'泥地围墙',sum(y[5]==2 for y in yards)); YU=unary_union(YP+[Polygon([T(p) for p in g.CY]).buffer(.35),Point(T(g.HAY)).buffer(2.1)]+[Polygon([T(p) for p in q]) for q in g.KEEP])
 # ---------- 汇总 ----------
 thin=lambda ps,s:[ps[0]]+[p for k,p in enumerate(ps[1:-1]) if k%s==s-1]+[ps[-1]]
-D['H']=[[r1(a[0]),r1(a[1]),r1(a[2]),r1(a[3]),round(a[4],3),*a[5:]]+([0,1] if i in SPC else []) for a,i in zip(hs,idx)]; D['LJ']=[D['H'][k] for k,i in enumerate(idx) if i in SPC]; D['DJ']=[r1(c) for c in min(D['H'],key=lambda h:math.dist(h[:2],T((153.2,-106))))[:2]]
+D['H']=[[r1(a[0]),r1(a[1]),r1(a[2]),r1(a[3]),round(a[4],3),*a[5:]]+([0,1] if i in SPC else []) for a,i in zip(hs,idx)]; D['LJ'],D['DH'],D['KT']=[[[round(c,3) for c in hs[k][:5]] for k,i in enumerate(idx) if SK.get(i)==t] for t in('LY','DJ','KT')]; D['DH']=D['DH'][0]; D['XP']=[[round(c,3) for c in hs[k][:5]] for k,i in enumerate(idx) if SK.get(i)=='XP'][0]; D['KT']=D['KT'][0]; D['DJ']=D['H'][[SK.get(i) for i in idx].index('DJ')][:2]; D['NW']=[R3([T(p) for p in q]) for q in g.NW]
 NAMES=[r[0] for r in g.R]; inn=lambda l:[p for p in l]
 def clipl(l,m=-.5):
     q=LineString(l).intersection(PL.buffer(m)); q=max(getattr(q,'geoms',[q]),key=lambda e:e.length); return list(q.coords)
@@ -113,7 +114,7 @@ KU=unary_union([LineString(k[1:]).buffer(k[0]/2+.3) for k in D['K']]); XU=unary_
 BRG=LineString([T(p) for p in g.BR]).buffer(4)
 hb=lambda h:2.75 if h[6]>1 else 1.5 if h[2]*h[3]<34 else 2.2
 TB=PL.buffer(-3).difference(unary_union([ROADS.buffer(.8),WAT.buffer(.5),YU.buffer(.35),KU,XU.buffer(-1.0),FU.buffer(-.5),BRG]+[Polygon(corners(*h[:5])).buffer(hb(h)) for h in hs]))
-TT=[]; tg=[]; r5=np.random.default_rng(23); SP=np.array([(a+r5.uniform(-15,15),b+r5.uniform(-15,15),int(r5.random()<.3)) for a in np.arange(-460,500,40) for b in np.arange(-460,500,40)]); kd9=lambda x,z:int(SP[np.argmin((SP[:,0]-x)**2+(SP[:,1]-z)**2),2])
+TT=[]; tg=[T(p[:2]) for p in g.HS]; D['HS']=[[*(r1(c) for c in T(p[:2])),p[2]] for p in g.HS]; D['CY']=[[r2(c) for c in T(p)] for p in g.CY]; D['HAY']=[r1(c) for c in T(g.HAY)]; D['F'].append(['v']+R3([T(p) for p in g.CY])); r5=np.random.default_rng(23); SP=np.array([(a+r5.uniform(-15,15),b+r5.uniform(-15,15),int(r5.random()<.3)) for a in np.arange(-460,500,40) for b in np.arange(-460,500,40)]); kd9=lambda x,z:int(SP[np.argmin((SP[:,0]-x)**2+(SP[:,1]-z)**2),2])
 def plant(x,z,h,k): tg.append((x,z)); TT.append([r1(x),r1(z),r1(h),k])
 if g.ROWS:
     ps,du,dv=g.ROWS; q=Polygon([T(p) for p in ps]).buffer(0).intersection(TB); qp=prep(q)
@@ -167,7 +168,7 @@ for k,(nm,e) in enumerate([('MAIN',0),('CAN',0),('CAN',1),('FW',1),('SW',1),('NB
     while s<620: s+=20; t=h+amp*math.sin(s/150); q=q+20*np.array([math.cos(t),math.sin(t)]); pts.append(q.copy())
     D['RE'].append([CW[nm]]+R3(pts))
 print('底板',D['P'],'路面点',sum(len(r) for q in D['RP'] for r in q),'块',len(D['RP']))
-D['HM']=[r1(c) for c in T((113.4,-116))]; D['YE']=R3([T(p) for p in g.YE]); D['GO']=[r1(c) for c in T((157,-224))]
+D['HM']=[r1(c) for c in T(g.HM)]; D['YE']=R3([T(p) for p in g.YE]); D['GO']=[r1(c) for c in T((157,-224))]
 js='''  /* 姥爷家那个村子的平面数据：照卫星图描的：北半边 2014 年，南半边 2026 年（src/tools/conv3.py 生成），格式同 vdata.js；原点是村子当中。
    * 多出来的：GP 地面（水渠把底板切成两块）  BR 桥两头  CL 水渠中线  CE 水渠两边的坎 [北, 南]  MW 主街宽  HM 村中心  GO 南边村口；W 里的 c = 水渠 */
   var VIL2 = '''+json.dumps(D,separators=(',',':'))+''';
