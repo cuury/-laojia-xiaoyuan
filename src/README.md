@@ -26,6 +26,6 @@
 
 ```
 npm i esbuild
-node src/build.mjs src/app.src.js src/vdata.js src/vdata2.js src/vdata3.js src/extra.js src/stories.js src/play.js src/play2.js src/people.js src/village.js src/life.js src/weeds.js src/era.js src/candy.js src/snake.js src/dung.js src/laoye.js src/batch.js src/polish.js app.js
+node src/build.mjs src/app.src.js src/vdata.js src/vdata2.js src/vdata3.js src/extra.js src/stories.js src/play.js src/play2.js src/people.js src/village.js src/life.js src/weeds.js src/era.js src/candy.js src/snake.js src/dung.js src/ride.js src/laoye.js src/batch.js src/polish.js app.js
 python3 src/stamp.py .
 ```

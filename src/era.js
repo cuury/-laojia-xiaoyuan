@@ -166,7 +166,7 @@
     const span = L.span, M9 = new ft(), C9 = new Be(); let NOW = {}, layKey = "";
     const plan = () => { const h = X.hour, S = X.season, w9 = wet(), o = {};
       if (S === "summer") o.bike = !w9 && h > 16.6 && h < 19.2 ? 3 : 0; else o.bike = !w9 && S !== "snow" && ((h > 8.4 && h < 11.2) || (h > 14.4 && h < 18.6)) ? 1 : 0;
-      o.kids = !w9 && S !== "snow" && ((h > 8.2 && h < 11.8) || (h > 14.2 && h < 19)); o.night = !w9 && warm() && (h > 19.4 || h < 5.9); o.carry = !(X.rain > 0.5) && (S === "summer" ? h > 16.4 && h < 18.6 : (h > 9 && h < 11.4) || (h > 15 && h < 18)); if (!zi) o.bike = o.kids = o.carry = 0; return o; };
+      o.kids = !w9 && S !== "snow" && ((h > 8.2 && h < 11.8) || (h > 14.2 && h < 19)); o.night = !w9 && warm() && (h > 19.4 || h < 5.9); o.carry = !(X.rain > 0.5) && (S === "summer" ? h > 16.4 && h < 18.6 : (h > 9 && h < 11.4) || (h > 15 && h < 18)); if (!zi || window.__away) o.bike = o.kids = o.carry = 0; if (window.__away) o.night = 0; return o; };
     const stage = (p) => { const h = X.hour, S = X.season, w9 = wet(); if (S === "summer") return w9 || h < 7 || h > 18.9 ? "idle" : h < 7.8 + (p.n % 5) * 0.12 ? "lay" : h < p.t1 ? "thresh" : "clean"; if (S === "autumn") return p.au && !w9 && h > 7.6 && h < 17.8 ? "dry" : p.au && !w9 ? "idle" : ""; return ""; };
     const place = (im, list) => { im.count = list.length; list.forEach(([u, y, v, ry, k, c], i) => { o9.position.set(u, y, v); o9.rotation.set(0, ry, 0); o9.scale.setScalar(k); o9.updateMatrix(); im.setMatrixAt(i, o9.matrix); if (c) im.setColorAt(i, C9.setHex(c)); }); im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; im.visible = list.length > 0; };
     function restage() { // 各家到了哪一步：麦子摊着没有、垛堆到一半没有
@@ -200,7 +200,7 @@
       const la = p.led.o.rotation.y, hx9 = u + Math.cos(ry) * 1.05, hz9 = v - Math.sin(ry) * 1.05; VA.set(lu + Math.cos(la) * 0.42 + Math.sin(la) * 0.14, 1.24, lv - Math.sin(la) * 0.42 + Math.cos(la) * 0.14); VB.set(hx9, 1.05 * o.s, hz9).sub(VA); const l9 = VB.length(); p.rope.position.copy(VA); p.rope.scale.set(1, l9, 1); p.rope.quaternion.setFromUnitVectors(YY, VB.normalize()); dust(p, u2, v2, dt * (LOW ? 4 : 9)); return null; };
     function frame(dt, t) {
       TR0.vis = false; if (!EG.visible) return;
-      const S9 = ERA.story, key = Math.round(X.hour * 10) + X.season + X.weather + zi + (S9 ? S9.id + (S9.solo ? "s" : "") : ""); if (key !== lastH) { lastH = key; NOW = S9 || plan(); restage(); } const N = NOW; let bd = 1e9;
+      const S9 = ERA.story, key = Math.round(X.hour * 10) + X.season + X.weather + zi + (S9 ? S9.id + (S9.solo ? "s" : "") : "") + (window.__away ? "a" : ""); if (key !== lastH) { lastH = key; NOW = S9 || plan(); restage(); } const N = NOW; let bd = 1e9;
       for (const p of PLOT) { const s = p.st, on9 = zi || S9, roll = s === "thresh" && p.ty !== "F" && on9, M = p.men, busy = on9 && (s === "lay" || s === "thresh" || s === "clean" || s === "dry");
         if (p.car) { SHOW(p.car, roll); SHOW(p.rol, roll); } if (p.ox) { SHOW(p.ox.o, roll); SHOW(p.rol, roll); SHOW(p.led.o, roll); SHOW(p.rope, roll); } if (p.ch) SHOW(p.ch, s === "clean" && on9);
         if (roll) { const c = doRoll(p, dt, t); if (c) { const d = hyp(wx(c[0]) - Le.position.x, wz(c[1]) - Le.position.z); if (d < bd) { bd = d; TR0.x = wx(c[0]); TR0.z = wz(c[1]); TR0.vis = true; } } }

@@ -129,7 +129,7 @@
     { const f0 = FM; FM = function (n, e) { const p = Le.position; if (e || !qt || (!on && VIL.inside(n.x, n.z, 3) && VIL.inside(p.x, p.z, 3))) return f0(n, e); const L = hyp(n.x - p.x, n.z - p.z), ux = (n.x - p.x) / L, uz = (n.z - p.z) / L; let d = 0; while (d + 0.2 < L && !Sh(p.x + ux * (d + 0.2), p.z + uz * (d + 0.2))) d += 0.2; if (d > 0.5) WG = { x: p.x, z: p.z, ux, uz, L: d, t: 0, dur: Math.max(0.6, Math.min(9, d / 3.2)), yaw: Math.atan2(-ux, -uz) }; return true; }; }
     post.push((dt) => { if (!WG) return; if (!qt || Object.values(En).some(Boolean)) { WG = null; return; } WG.t += dt; const k = Math.min(1, WG.t / WG.dur), s = WG.L * k * k * (3 - 2 * k); Le.position.set(WG.x + WG.ux * s, 1.6, WG.z + WG.uz * s); vi = Sc(vi, WG.yaw, Math.min(1, dt * 4)); if (k >= 1) WG = null; });
 
-    /* ---------- 顺着路飞过去、飞回来 ---------- */
+    /* ---------- 骑车过去、骑车回来（人在 ride.js） ---------- */
     let TR = null; const WAY = VIL3.WAY, WL = [0]; for (let i = 1; i < WAY.length; i++) WL.push(WL[i - 1] + hyp(WAY[i][0] - WAY[i - 1][0], WAY[i][1] - WAY[i - 1][1])); const WT = WL[WL.length - 1];
     const way = (s, o) => { s = clamp(s, 0, WT); let i = 1; while (i < WAY.length - 1 && WL[i] < s) i++; const k = (s - WL[i - 1]) / (WL[i] - WL[i - 1] || 1), a = WAY[i - 1], b = WAY[i]; return o.set(a[0] + (b[0] - a[0]) * k, 0, a[1] + (b[1] - a[1]) * k); };
     const EYE = () => { const a = innerWidth / innerHeight < 1; return [new w(HM[0] - 86, a ? 118 : 74, HM[1] + 84), new w(HM[0] - (a ? 4 : 12), 0, HM[1] + (a ? 2 : 10))]; };
@@ -140,18 +140,17 @@
       if (busy || X.show || TR) return; if (Kt) $("bEdit").click(); const c0 = Le.position.clone(), walk = qt; let t0; if (walk) { Le.getWorldDirection(pA); t0 = c0.clone().addScaledVector(pA, 30); ws(false); Le.position.copy(c0); Rt.target.copy(t0); } else t0 = Rt.target.clone();
       if (to && !L2) Zn("头一回去，稍等一下……"); busy = true; document.body.classList.add("trip"); $("bVil").classList.remove("on"); both = false;
       setTimeout(() => { try { if (to) more(); const [c1, t1, f1] = to ? [...EYE(), 45] : HOMEV0(), add = (v, x, z) => v.add(new w(x, 0, z)); c0.x += OG[0]; c0.z += OG[1]; t0.x += OG[0]; t0.z += OG[1]; if (to) { add(c1, OF[0], OF[1]); add(t1, OF[0], OF[1]); }
-        // 从离眼下最近的那一段路飞起
-        let s0 = 0, bd = 1e9; for (let i = 0; i < WAY.length; i++) { const d = hyp(WAY[i][0] - t0.x, WAY[i][1] - t0.z); if (d < bd) { bd = d; s0 = WL[i]; } } if (!to) s0 = Math.max(s0, 1); const s1 = to ? WT : 0, D = Math.abs(s1 - s0);
-        TR = { to, t: 0, T: 11 + 27 * Math.min(1, D / WT), sp: 1, c0, t0, c1, t1, f0: Le.fov, f1, s0, s1, sg: to ? 1 : -1 }; Zn(to ? "出门往西，过了田里的十字路口往北，就是姥爷家（嫌慢就点一下屏幕）" : "顺着原路往回走（嫌慢就点一下屏幕）"); } catch (e) { console.error(e); if (!window.__pplErr) window.__pplErr = String((e && e.stack) || e); done(); Zn("没去成，再点一次试试"); } }, to && !L2 ? 90 : 0);
+        // 从离眼下最近的那一段路骑起
+        let s0 = RIDE.sOf(t0.x, t0.z); const S = RIDE.S; if (to) s0 = s0 < 70 ? 0 : Math.min(s0, S - 50); else s0 = s0 > S - 70 ? S : Math.max(s0, 50); RIDE.start(to, s0);
+        TR = { to, t: 0, sp: 1, e: 0, c0, t0, c1, t1, f0: Le.fov, f1 }; Zn(to ? "骑车去姥爷家（嫌慢就点一下屏幕）" : "骑车回家（嫌慢就点一下屏幕）"); } catch (e) { console.error(e); if (!window.__pplErr) window.__pplErr = String((e && e.stack) || e); done(); Zn("没去成，再点一次试试"); } }, to && !L2 ? 90 : 0);
     }
-    const pS = new w(), wayS = (s, o) => { let x = 0, z = 0; for (let i = -3; i <= 3; i++) { way(s + i * 11, pS); x += pS.x; z += pS.z; } return o.set(x / 7, 0, z / 7); }; // 拐弯抹圆
-    const cruise = (e) => { const r = 0.16, a = 2 * r * (1 - r); return e < r ? (e * e) / a : e > 1 - r ? 1 - ((1 - e) * (1 - e)) / a : (e - r / 2) / (1 - r); }; // 慢慢起步，中间匀速，慢慢停
-    const done = () => { TR = null; busy = false; window.__fogK = 1; document.body.classList.remove("trip"); $("bOrbit").classList.add("on"); };
+    const RIDE = buildRide({ X, LOW, LIFE, rnd, OG, WORLD, mine: () => (on ? L2 : LIFE) }), T0 = 3.4, T1 = 4.6, T2e = 4.6; // 开头几秒落到跟前；到了以后先看他们说话，再慢慢升起来
+    const done = () => { if (TR) RIDE.end(TR.to); TR = null; busy = false; window.__fogK = 1; document.body.classList.remove("trip"); $("bOrbit").classList.add("on"); };
     post.push((dt) => {
-      if (!TR) return; const q = TR; q.sp += ((q.fast ? 3 : 1) - q.sp) * Math.min(1, dt * 2.5); q.t = Math.min(q.T, q.t + dt * q.sp); const u = q.t / q.T, e = clamp((u - 0.06) / 0.86, 0, 1), s = q.s0 + (q.s1 - q.s0) * cruise(e), n0 = Math.min(6.5, q.T * 0.4), n1 = Math.min(7.5, q.T * 0.45), k0 = ease(q.t / n0), k1 = ease((q.t - (q.T - n1)) / n1), sg = q.sg, a9 = innerWidth < innerHeight;
-      wayS(s - sg * (a9 ? 62 : 52), pA); wayS(s + sg * 46, pB); wayS(s - sg * 20, pC); pA.lerp(pC, 0.25); pA.y = a9 ? 40 : 30; pB.y = 2;
-      pC.copy(q.c0).lerp(pA, k0).lerp(q.c1, k1); pD.copy(q.t0).lerp(pB, k0).lerp(q.t1, k1); Le.fov = q.f0 + (45 - q.f0) * k0 + (q.f1 - 45) * k1; Le.updateProjectionMatrix(); window.__fogK = 1 + 1.6 * k0 * (1 - k1);
-      Rt.target.set(pD.x - OG[0], pD.y, pD.z - OG[1]); Le.position.set(pC.x - OG[0], pC.y, pC.z - OG[1]); Le.lookAt(Rt.target); if (q.t >= q.T) done();
+      if (TR) { const q = TR, d = dt * (q.sp += ((q.fast ? 3 : 1) - q.sp) * Math.min(1, dt * 2.5)); q.t += d; q.e = RIDE.move(d, dt); const h9 = RIDE.cam(pA, pB), k0 = ease(q.t / T0), k1 = ease((q.e - T1) / T2e), kx = ease(q.t / (T0 * 0.86)), y1 = ease((q.e - T1) / (T2e * 0.9));
+        pC.copy(q.c0).lerp(pA, kx).lerp(q.c1, k1); pC.y = q.c0.y + (pA.y - q.c0.y) * k0; pC.y += (q.c1.y - pC.y) * y1; pD.copy(q.t0).lerp(pB, kx).lerp(q.t1, k1); Le.fov = q.f0 + (45 - q.f0) * k0 + (q.f1 - 45) * k1; Le.updateProjectionMatrix(); window.__fogK = 1 + 1.4 * h9 * k0 * (1 - k1);
+        Rt.target.set(pD.x - OG[0], pD.y, pD.z - OG[1]); Le.position.set(pC.x - OG[0], pC.y, pC.z - OG[1]); Le.lookAt(Rt.target); if (q.e >= T1 + T2e) done(); }
+      RIDE.tick(dt, on);
     });
     { let d0 = null; addEventListener("pointerdown", (e) => { d0 = TR && TR.t > 0.5 && e.isPrimary ? [e.clientX, e.clientY, performance.now()] : null; }); addEventListener("pointerup", (e) => { if (d0 && TR && e.isPrimary && hyp(e.clientX - d0[0], e.clientY - d0[1]) < 14 && performance.now() - d0[2] < 500) TR.fast = !TR.fast; d0 = null; }); } // 点一下快，再点一下慢回来；手指划到、碰到不算
 
@@ -203,5 +202,5 @@
 
     const all = [...TG, ...T2]; let n2 = T2.length;
     const api = { S2, S3, pre, post, ticks: () => { if (T2.length !== n2) { n2 = T2.length; all.length = 0; all.push(...TG, ...T2); } return all; }, go, frame, more, grass, get on() { return on; }, get trip() { return TR; }, get b() { return { V: V2, L: L2 }; }, V3, HOMEG, HOMEV, ROOT, WORLD, MIDG, EYE, OVER, ALL, way, WT };
-    window.__laoye = api; api.V = VIL2; api.home = () => { if (TR) done(); if (!on) return; frame(false); const [c, t9] = HOMEV0(); Le.position.copy(c); Rt.target.copy(t9); hn = null; Le.lookAt(Rt.target); Le.updateMatrixWorld(); }; return api;
+    window.__laoye = api; api.V = VIL2; api.home = () => { const t0 = !!TR; if (t0) done(); if (!on && !t0) return; if (on) frame(false); const [c, t9] = HOMEV0(); Le.position.copy(c); Rt.target.copy(t9); hn = null; Le.lookAt(Rt.target); Le.updateMatrixWorld(); }; return api;
   }
