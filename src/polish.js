@@ -323,7 +323,7 @@
       order.forEach((n) => n && bar.appendChild(n));
       if (time) small ? more.p.prepend(time) : bar.insertBefore(time, mem);
       const kb = $("bKid"); if (kb) kb.addEventListener("click", closeAll);
-      const h = $("help"); if (h) h.textContent = small ? "" : "拖动旋转 · 滚轮缩放 · 右键平移 · 点人、鸡鸭、压水井试试";
+      const h = $("help"); if (h) h.textContent = small ? "" : "拖动旋转 · 滚轮放大（指哪儿放大哪儿）· 右键平移 · 点人、鸡鸭、压水井试试";
     }
 
     /* ---------- 放回忆、玩游戏时，挡在镜头前的树冠先隐去 ---------- */
@@ -460,6 +460,18 @@
       if (wi) { Es.position.set(Le.position.x, 2.15, Math.min(Le.position.z, wi === "main" ? 5.2 : 11.5)); Es.intensity = 5 + oa * 4; }
       if (k >= 1) { if (z.leaving) { Cd(); if (z.d.mesh) z.d.target = 0; } } else Zo = z;
     };
+    /* ---------- 放大缩小：鼠标指着哪儿、两指捏在哪儿，就朝哪儿放大（原来只朝画面正中） ---------- */
+    { const el = wn.domElement, ray = new zo(), nd = new oe(), P9 = new w(), tp = new Map(); let ZP = null, HP = null, HT = 0, HX = 0, HY = 0; ray.camera = Le;
+      const solid = (o, out) => { if (!o.visible) return; if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && !o.material.transparent && o.geometry.attributes.position && o.geometry.attributes.position.count > 20) out.push(o); if (o.name !== "life" && o.name !== "weeds" && o.name !== "fields") for (const c of o.children) solid(c, out); }; // 房子、院墙这些实在的东西；人、草、树叶不算
+      const first = (far) => { const l = []; solid(Ae, l); ray.far = far; const h = ray.intersectObjects(l, false)[0]; ray.far = Infinity; return h ? h.point.clone() : null; };
+      const mark = (x, y) => { const b = el.getBoundingClientRect(); ZP = { x: ((x - b.left) / b.width) * 2 - 1, y: 1 - ((y - b.top) / b.height) * 2, t: performance.now() + 260 }; };
+      const hit = (r0) => { ray.setFromCamera(nd.set(ZP ? ZP.x : 0, ZP ? ZP.y : 0), Le); const o = ray.ray.origin, d = ray.ray.direction, h = 1.2 - o.y; let t = d.y < -0.02 ? h / d.y : 1e9; const mx = r0 * 2.2; if (!(t > 0) || t > mx) t = mx; P9.copy(o).addScaledVector(d, t); const nw = performance.now(); if (!HP || nw - HT > 400 || Math.abs(ray.ray.direction.x - HX) + Math.abs(ray.ray.direction.z - HY) > 0.06) { const q9 = r0 < 420 ? first(t + 1) : null; HP = q9 || P9.clone(); } HT = nw; HX = ray.ray.direction.x; HY = ray.ray.direction.z; return HP; }; // 指着天边时别一下子飞出去太远
+      el.addEventListener("wheel", (e) => mark(e.clientX, e.clientY), { capture: true, passive: true });
+      const mv = (e) => { if (e.pointerType !== "touch" || !tp.has(e.pointerId)) return; tp.set(e.pointerId, [e.clientX, e.clientY]); if (tp.size === 2) { const [a, b] = [...tp.values()]; mark((a[0] + b[0]) / 2, (a[1] + b[1]) / 2); } };
+      el.addEventListener("pointerdown", (e) => { if (e.pointerType === "touch") { tp.set(e.pointerId, [e.clientX, e.clientY]); mv(e); } }, { capture: true, passive: true }); el.addEventListener("pointermove", mv, { capture: true, passive: true }); for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) el.addEventListener(n, (e) => tp.delete(e.pointerId), { capture: true, passive: true });
+      const u0 = Rt.update; Rt.update = function (...a) { const ok = ZP && performance.now() < ZP.t && !X.walk && !hn && !X.show, r0 = ok ? Le.position.distanceTo(Rt.target) : 0; let p = null; if (ok) { Le.updateMatrixWorld(); p = hit(r0); } const res = u0.apply(this, a); if (ok && r0 > 0) { const k = Le.position.distanceTo(Rt.target) / r0; if (Math.abs(k - 1) > 1e-4) { const f = 1 - k, sx = (p.x - Rt.target.x) * f, sz = (p.z - Rt.target.z) * f, y0 = Rt.target.y, sy = (k < 1 ? y0 + (Math.min(8, p.y) - y0) * f : y0 / k) - y0; /* 往近处放大，眼睛也抬到指着的那么高；往回缩再落下来 */ Rt.target.x += sx; Rt.target.z += sz; Rt.target.y += sy; Le.position.x += sx; Le.position.z += sz; Le.position.y += sy; Le.updateMatrixWorld(); } } return res; };
+      el.addEventListener("dblclick", (e) => { if (X.walk || hn || X.show || Kt) return; mark(e.clientX, e.clientY); const r0 = Le.position.distanceTo(Rt.target); Le.updateMatrixWorld(); const p = hit(r0).clone(); ZP = null; if (!window.__pl && VG.inCore(p.x, p.z, 0)) return; /* 自家院里点东西是看说明 */ const d = Le.position.clone().sub(Rt.target).multiplyScalar(Math.max(11, r0 * 0.42) / r0); p.y = Math.max(0.8, Math.min(7, p.y)); HP = null; VG.flyTo(p.clone().add(d), p, 1.1); });
+      window.__zoomAt = mark; }
     // 双击地面：绕着路走过去（以前是一下子跳过去）
     let GO = null;
     const FM0 = FM;

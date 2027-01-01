@@ -190,8 +190,12 @@
     });
 
     /* ---------- 按钮、镜头：在姥爷家时换成那边的 ---------- */
-    const css = document.createElement("style"); css.textContent = `body.pl2 #bEra,body.pl2 #bEdit,body.pl2 #bInside,body.pl2 #bUncle,body.pl2 #bAnim,body.pl2 #bLabel,body.pl2 #bShow,body.pl2 #bSnowman,body.pl2 #bTell,body.pl2 .homeonly{display:none!important} body.trip #bar{pointer-events:none;opacity:.55} body.trip #pad{display:none!important}`; document.head.appendChild(css);
+    const css = document.createElement("style"); css.textContent = `body.pl2 #bEra,body.pl2 #bEdit,body.pl2 #bInside,body.pl2 #bUncle,body.pl2 #bAnim,body.pl2 #bLabel,body.pl2 #bShow,body.pl2 #bSnowman,body.pl2 #bTell,body.pl2 .homeonly,body:not(.pl2) #bYe,body:not(.pl2) #bJiu{display:none!important} body.trip #bar{pointer-events:none;opacity:.55} body.trip #pad{display:none!important}`; document.head.appendChild(css);
     const mkb = (id, t, at, f) => { const b = document.createElement("button"); b.className = "btn"; b.id = id; b.textContent = t; at.after(b); b.onclick = f; return b; };
+    // 在姥爷家那边：一点就飞到姥爷家院子、大舅家院子跟前
+    const NEAR9 = { bYe: () => { const a = innerWidth / innerHeight < 1 ? 1.5 : 1, t = EN9(107.8, -119, 0.8), p = EN9(107.8 + 2.4 * a, -119 - 20.5 * a, 15 * a); return [p, t]; }, bJiu: () => { const a = innerWidth / innerHeight < 1 ? 1.55 : 1, t = EN9(146.2, -106.2, 1.2), p = EN9(146.2 - 12 * a, -106.2 - 18.5 * a, 13.5 * a); return [p, t]; } };
+    for (const [id, t] of [["bJiu", "大舅家"], ["bYe", "姥爷家"]]) mkb(id, t, $("bOrbit"), () => { if (!on || busy || X.show || $("bWalk").classList.contains("pick")) return; if (qt) ws(false); both = false; for (const k of ["bOrbit", "bVil", "bYe", "bJiu"]) $(k).classList.toggle("on", k === id); VG.flyTo(...NEAR9[id](), 1.9); });
+    post.push(() => { for (const id of ["bYe", "bJiu"]) if ($(id).classList.contains("on") && (!on || qt || both || $("bOrbit").classList.contains("on") || $("bVil").classList.contains("on"))) $(id).classList.remove("on"); });
     const bA = mkb("bBoth", "两个村", $("bVil"), () => { if (busy || X.show || $("bWalk").classList.contains("pick")) return; if (qt) ws(false); const [p, t] = ALL(); p.x -= OG[0]; p.z -= OG[1]; t.x -= OG[0]; t.z -= OG[1]; both = true; $("bOrbit").classList.remove("on"); $("bVil").classList.remove("on"); bA.classList.add("on"); VG.flyTo(p, t, 2.6); });
     mkb("bLaoye", "去姥爷家", bA, () => go(!on)); post.push(() => bA.classList.toggle("on", both));
     for (const id of ["bMem", "bPlay"]) { const b = $(id); b && b.parentNode.classList.add("homeonly"); }
@@ -199,7 +203,7 @@
     alt("bOrbit", () => { $("bVil").classList.remove("on"); if (qt) { ws(false); return; } $("bOrbit").classList.add("on"); VG.flyTo(...EYE(), 2); });
     alt("bVil", () => { if ($("bWalk").classList.contains("pick")) return; if (qt) ws(false); $("bOrbit").classList.remove("on"); $("bVil").classList.add("on"); VG.flyTo(...OVER(), 2.2); });
     alt("bWalk", (ev, o) => { const was = lc; o.call($("bWalk"), ev); if (!qt && !was) Zn("点一下想去的地方，就从那里走起来；再点一次按钮，从村口走进去"); });
-    const HELP = $("help"), tip = () => { if (HELP && HELP.textContent) HELP.textContent = qt ? "拖动看四周 · WASD/方向键走路（按住 Shift 走快）· 手机用右下角按钮 · 双击地面直接走过去" + (on ? "" : " · 走到门口点一下门就能进屋") : on ? "拖动旋转 · 滚轮/双指缩放 · 右键平移 · 点路上的人，会跟你搭话" : "拖动旋转 · 滚轮缩放 · 右键平移 · 点人、鸡鸭、压水井试试"; };
+    const HELP = $("help"), tip = () => { if (HELP && HELP.textContent) HELP.textContent = qt ? "拖动看四周 · WASD/方向键走路（按住 Shift 走快）· 手机用右下角按钮 · 双击地面直接走过去" + (on ? "" : " · 走到门口点一下门就能进屋") : on ? "拖动旋转 · 滚轮放大（指哪儿放大哪儿）· 双击飞近 · 右键平移 · 点路上的人，会跟你搭话" : "拖动旋转 · 滚轮放大（指哪儿放大哪儿）· 右键平移 · 点人、鸡鸭、压水井试试"; };
     { const ws0 = ws; ws = function (n, e) { if (!on) return ws0(n, e); ws0(n, n && !e ? START : e); tip(); }; }
     { const g0 = Gr; Gr = function (n, e) { g0(n, e); V2.PLATE.visible = V3.PLATE.visible = n; if (!on || e || raw9) return; const [p, t] = EYE(); Le.position.copy(p); Rt.target.copy(t); Le.fov = 45; Le.updateProjectionMatrix(); Le.lookAt(t); }; }
     V2.PLATE.visible = V3.PLATE.visible = Ti;
