@@ -93,7 +93,7 @@
     const TM = [performance.now()], tk = (n) => TM.push(n, Math.round(performance.now() - TM[0]));
     V3 = buildVillage({ ...o9, VIL: VIL3, PL: 2, ROOT: MIDG, ticks: [], ticksA: TA, onSeason: S3, Kit, kitMat, litGeo, FARG: E.FAR }); tk('V3');
     V2 = buildVillage({ ...o9, VIL: VIL2, PL: 1, ROOT, ticks: T2, ticksA: TA, onSeason: S2, Kit, kitMat, litGeo, FARG: FAR2 }); tk('V2');
-    bridge(V2); canal(VIL2.CE, ROOT, S2); canal(VIL3.CE, MIDG, S3); tk('canal'); farther(); tk('far'); buildFields({ VIL: VIL3, VG: V3, PL: 2, ROOT: MIDG, onSeason: S3 }); buildFields({ VIL: VIL2, VG: V2, PL: 1, ROOT, onSeason: S2 }); tk('fields'); cull(MIDG); cull(ROOT); tk('cull'); window.__tm9 = TM;
+    { const J = buildLyj({ X, LOW, LIFE, rnd, ROOT, V: V2, uSn: uSn9 }); post.push(() => J.tick()); } bridge(V2); canal(VIL2.CE, ROOT, S2); canal(VIL3.CE, MIDG, S3); tk('canal'); farther(); tk('far'); buildFields({ VIL: VIL3, VG: V3, PL: 2, ROOT: MIDG, onSeason: S3 }); buildFields({ VIL: VIL2, VG: V2, PL: 1, ROOT, onSeason: S2 }); tk('fields'); cull(MIDG); cull(ROOT); tk('cull'); window.__tm9 = TM;
     const seas = (l) => { for (const f of l) try { f(X.season); } catch (e) { console.warn(e); } };
     { const h0 = hi; let tm = 0, first = 1; hi = (n) => { h0(n); clearTimeout(tm); if (first) { first = 0; const t = performance.now(); seas(S3); const u = performance.now(); seas(S2); TM.push('S3', Math.round(u - t), 'S2', Math.round(performance.now() - u)); return; } const Q = [...S3, ...S2], one = () => { const f = Q.shift(); if (!f) return; try { f(X.season); } catch (e) { console.warn(e); } tm = setTimeout(one, 30); }; tm = setTimeout(one, 60); }; } // 换季：咱村先变，别处错开一点，免得卡一下
     const more = () => { if (L2) return; const n = ROOT.children.length, k = S2.length; L2 = buildLife({ ...o9, VIL: VIL2, PL: 1, ROOT, ticks: T2, onSeason: S2, VG: V2, GEO0: LIFE.GEO }); buildWeeds({ ...o9, VIL: VIL2, PL: 1, ROOT, ticks: T2, onSeason: S2, VG: V2, LIFE: L2, uSn: uSn9, kitMat }); seas(S2.slice(k)); if (LOW) ROOT.traverse((m0) => { const m = m0.material; if (m && !Array.isArray(m) && m.transparent && m.side === 2) m.forceSinglePass = true; }); };
@@ -132,9 +132,9 @@
     /* ---------- 走着去、走着回来（人在 ride.js） ---------- */
     let TR = null; const WAY = VIL3.WAY, WL = [0]; for (let i = 1; i < WAY.length; i++) WL.push(WL[i - 1] + hyp(WAY[i][0] - WAY[i - 1][0], WAY[i][1] - WAY[i - 1][1])); const WT = WL[WL.length - 1];
     const way = (s, o) => { s = clamp(s, 0, WT); let i = 1; while (i < WAY.length - 1 && WL[i] < s) i++; const k = (s - WL[i - 1]) / (WL[i] - WL[i - 1] || 1), a = WAY[i - 1], b = WAY[i]; return o.set(a[0] + (b[0] - a[0]) * k, 0, a[1] + (b[1] - a[1]) * k); };
-    const EYE = () => { const a = innerWidth / innerHeight < 1; return [new w(HM[0] - 86, a ? 118 : 74, HM[1] + 84), new w(HM[0] - (a ? 4 : 12), 0, HM[1] + (a ? 2 : 10))]; };
+    const EYE = () => { const a = innerWidth / innerHeight < 1; return [new w(HM[0] - (a ? 10 : 14), a ? 58 : 38, HM[1] + (a ? 66 : 54)), new w(HM[0] + (a ? 0 : 1), 0, HM[1] + (a ? -2 : 3))]; }; // 对着姥爷家院子
     const OVER = () => { const a = innerWidth / innerHeight, v = Math.tan((45 * Math.PI) / 360), h = v * a, R = Math.max((a < 1 ? 190 : 330) / h, 260 / v), el = 0.9, t = new w(0, 0, 22); return [new w(t.x - 0.842 * Math.cos(el) * R, Math.sin(el) * R, t.z + 0.54 * Math.cos(el) * R), t]; };
-    const HOMEV0 = () => { const p = Le.position.clone(), t = Rt.target.clone(), f = Le.fov; Gr(Ti); const o = [Le.position.clone(), Rt.target.clone(), Le.fov]; Le.position.copy(p); Rt.target.copy(t); Le.fov = f; Le.updateProjectionMatrix(); return o; }; // 咱家的老位置
+    let raw9 = false; const HOMEV0 = () => { const p = Le.position.clone(), t = Rt.target.clone(), f = Le.fov; raw9 = true; try { Gr(Ti); } finally { raw9 = false; } const o = [Le.position.clone(), Rt.target.clone(), Le.fov]; Le.position.copy(p); Rt.target.copy(t); Le.fov = f; Le.updateProjectionMatrix(); return o; }; // 咱家的老位置
     const pA = new w(), pB = new w(), pC = new w(), pD = new w(), UPV = new w(0, 1, 0);
     function go(to) {
       if (busy || X.show || TR) return; if (Kt) $("bEdit").click(); const c0 = Le.position.clone(), walk = qt; let t0; if (walk) { Le.getWorldDirection(pA); t0 = c0.clone().addScaledVector(pA, 30); ws(false); Le.position.copy(c0); Rt.target.copy(t0); } else t0 = Rt.target.clone();
@@ -196,7 +196,7 @@
     alt("bWalk", (ev, o) => { const was = lc; o.call($("bWalk"), ev); if (!qt && !was) Zn("点一下想去的地方，就从那里走起来；再点一次按钮，从村口走进去"); });
     const HELP = $("help"), tip = () => { if (HELP && HELP.textContent) HELP.textContent = qt ? "拖动看四周 · WASD/方向键走路（按住 Shift 走快）· 手机用右下角按钮 · 双击地面直接走过去" + (on ? "" : " · 走到门口点一下门就能进屋") : on ? "拖动旋转 · 滚轮/双指缩放 · 右键平移 · 点路上的人，会跟你搭话" : "拖动旋转 · 滚轮缩放 · 右键平移 · 点人、鸡鸭、压水井试试"; };
     { const ws0 = ws; ws = function (n, e) { if (!on) return ws0(n, e); ws0(n, n && !e ? START : e); tip(); }; }
-    { const g0 = Gr; Gr = function (n, e) { g0(n, e); V2.PLATE.visible = V3.PLATE.visible = n; if (!on || e) return; const [p, t] = EYE(); Le.position.copy(p); Rt.target.copy(t); Le.fov = 45; Le.updateProjectionMatrix(); Le.lookAt(t); }; }
+    { const g0 = Gr; Gr = function (n, e) { g0(n, e); V2.PLATE.visible = V3.PLATE.visible = n; if (!on || e || raw9) return; const [p, t] = EYE(); Le.position.copy(p); Rt.target.copy(t); Le.fov = 45; Le.updateProjectionMatrix(); Le.lookAt(t); }; }
     V2.PLATE.visible = V3.PLATE.visible = Ti;
     for (const f of TA) pre.push(f); // 天色、灯：三块地方一起变
 

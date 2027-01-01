@@ -159,7 +159,7 @@
       const skin = hex(L.skin || SKIN), lerp = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), mul = (a, k) => a.map((v) => v * k);
       const hairC = L.gray ? lerp(hex(0x1d1815), hex(0xb4b1aa), L.gray) : hex(kid ? 0x1e1713 : 0x17130f);
       const topHex = cold ? L.coat : hot ? (L.sex === "m" && !kid && !L.old && !L.keep ? 0xe9e6db : L.top) : L.top;
-      const top = hex(topHex), pants = hex(L.pants), tk = cold ? 4 : hot && L.sex === "m" && !kid && !L.keep ? 0 : L.pat;
+      const band = L.band && !hot ? hex(L.band) : null, top = hex(topHex), pants = hex(L.pants), tk = cold ? 4 : hot && L.sex === "m" && !kid && !L.keep ? 0 : L.pat;
       const wd = kid ? 1.17 : 1.05, fat = (cold ? 1.2 : 1) * wd, seg = LOWP ? 12 : 18, b1 = (i) => [[i, 1]], mix2 = (a, b, k) => [[a, 1 - k], [b, k]];
       const CH = BN.chest, HD = BN.head;
       const hw = fem ? 0.148 : 0.142, sw0 = (kid ? 0.158 : fem ? 0.165 : 0.186), belly = L.old || (!fem && !kid) ? 1.08 : 1;
@@ -171,7 +171,7 @@
       const neckC = (r) => ({ c: r });
       G.loft([
         T(hem, 0.108 * belly, 0.112, hw * 1.03, 0.0, { c: mul(top, 0.7) }), T(hem + 0.02, 0.114 * belly, 0.116, hw * 1.06, 0.02),
-        T(0.9, 0.112 * belly, 0.105, hw * 1.0, 0.25), T(1.0, 0.106 * belly, 0.094, hw * (fem ? 0.86 : 0.95), 0.65), T(1.1, 0.108, 0.098, hw * (fem ? 0.9 : 1.02), 0.95),
+        T(0.9, 0.112 * belly, 0.105, hw * 1.0, 0.25), ...(band ? [T(0.955, 0.108 * belly, 0.099, hw * 0.97, 0.45), T(0.957, 0.108 * belly, 0.099, hw * 0.97, 0.45, { c: band })] : []), T(1.0, 0.106 * belly, 0.094, hw * (fem ? 0.86 : 0.95), 0.65, band ? { c: band } : {}), T(1.1, 0.108, 0.098, hw * (fem ? 0.9 : 1.02), 0.95, band ? { c: band } : {}), ...(band ? [T(1.18, 0.112, 0.104, sw0 * 0.9, 1, { c: band }), T(1.182, 0.112, 0.104, sw0 * 0.9, 1)] : []),
         T(1.21, fem && !kid ? 0.122 : 0.113, 0.106, sw0 * 0.86, 1), T(1.31, 0.106, 0.106, sw0 * 0.98, 1), T(1.375, 0.09, 0.096, sw0 * 0.98, 1), T(1.415, 0.072, 0.082, sw0 * 0.8, 1),
         T(1.445, 0.056, 0.066, 0.092, 1), T(1.462, 0.05, 0.056, 0.058, 1),
       ], seg, { cap0: true, cap1: true });
@@ -224,7 +224,7 @@
         const sgn = r ? 1 : -1, z = sgn * J.shZ, ua = BN.ua0 + r, fa = BN.fa0 + r, ha = BN.ha0 + r, af = (cold ? 1.3 : 1) * (kid ? 1.14 : 1.04), sg = LOWP ? 8 : 10;
         const Q = (y, rf, rz, b, c = top, k = tk, dz = 0) => ({ y, z: z + sgn * dz, rf: rf * (c === skin ? (kid ? 1.12 : 1) : af), rz: rz * (c === skin ? (kid ? 1.12 : 1) : af), c, b, k });
         const up = noSl ? skin : top, uk = noSl ? 0 : tk, lo = bare ? skin : top, lk = bare ? 0 : tk;
-        const rings = [Q(1.416, 0.026, 0.022, mix2(CH, ua, 0.35), top, tk, -0.012), Q(1.402, 0.047, 0.038, mix2(CH, ua, 0.5), up, uk, -0.002), Q(1.355, 0.054, 0.046, mix2(CH, ua, 0.8), up, uk), Q(1.29, 0.052, 0.047, b1(ua), up, uk)];
+        const rings = [Q(1.416, 0.026, 0.022, mix2(CH, ua, 0.35), top, tk, -0.012), Q(1.402, 0.047, 0.038, mix2(CH, ua, 0.5), up, uk, -0.002), Q(1.355, 0.054, 0.046, mix2(CH, ua, 0.8), up, uk), ...(band ? [Q(1.34, 0.0538, 0.0462, mix2(CH, ua, 0.85), up, uk), Q(1.338, 0.0538, 0.0462, mix2(CH, ua, 0.85), band, uk)] : []), Q(1.29, 0.052, 0.047, b1(ua), band || up, uk), ...(band ? [Q(1.215, 0.0478, 0.0436, mix2(ua, fa, 0.05), band, uk), Q(1.213, 0.0478, 0.0436, mix2(ua, fa, 0.05), up, uk)] : [])];
         if (bare) rings.push(Q(1.232, 0.054, 0.05, b1(ua), noSl ? skin : top, uk), Q(1.23, 0.036, 0.034, b1(ua), skin, 0), Q(1.17, 0.034, 0.032, mix2(ua, fa, 0.2), skin, 0), Q(1.135, 0.032, 0.031, mix2(ua, fa, 0.5), skin, 0), Q(1.09, 0.033, 0.031, mix2(ua, fa, 0.85), skin, 0), Q(1.0, 0.03, 0.028, b1(fa), skin, 0), Q(0.885, 0.021, 0.022, b1(fa), skin, 0));
         else rings.push(Q(1.2, 0.047, 0.043, mix2(ua, fa, 0.08), lo, lk), Q(1.135, 0.044, 0.042, mix2(ua, fa, 0.5), lo, lk), Q(1.08, 0.044, 0.041, mix2(ua, fa, 0.9), lo, lk), Q(0.98, 0.04, 0.037, b1(fa), lo, lk), Q(0.905, 0.037, 0.034, b1(fa), lo, lk), Q(0.888, 0.038, 0.035, b1(fa), mul(lo, 0.7), 0), Q(0.884, 0.022, 0.022, b1(fa), mul(lo, 0.5), 0));
         G.loft(rings, sg);
@@ -285,7 +285,7 @@
 
       // 头发：比头大一圈的壳，没头发的地方缩进头里去，发际线自然就出来了
       const style = L.hair, bun = style === "bun" || style === "braids" || style === "tails";
-      const hatOn = cold && (kid || L.cap || (L.old && !fem));
+      const hatOn = cold && !L.nohat && (kid || L.cap || (L.old && !fem));
       const shell = (d) => {
         const [x, y, z] = d, az = Math.atan2(Math.abs(z), x); // 0 正前  π 正后
         let line; // 这个方向上，头发从多高开始

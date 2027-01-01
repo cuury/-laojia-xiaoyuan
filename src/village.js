@@ -91,8 +91,9 @@
     VIL.Y.forEach((y, yi) => {
       if (!y[5]) return;
       const [px, pz, L, W, yaw] = y, c = Math.cos(yaw), s = Math.sin(yaw), wp = (u, v) => [px + c * u + s * v, pz - s * u + c * v], a = L / 2, b = W / 2, sd = y[6] || 0;
+      const doorway = (x, z) => HBX.some((q9) => { const dx = x - q9.x, dz = z - q9.z; if (Math.abs(dx) + Math.abs(dz) > 24) return false; const u = dx * q9.c - dz * q9.s, v = dx * q9.s + dz * q9.c; return v > q9.b - 0.2 && v < q9.b + 1.5 && Math.abs(u) < q9.a - 0.4; }); // 厢房门口不砌墙
       const put = (x0, z0, x1, z1) => {
-        const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(l / 0.2)), ok = []; for (let i = 0; i <= n; i++) { const p = wp(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n); ok.push(houseDist(p[0], p[1], 2)[0] > 0.15 && roadDist(p[0], p[1]) > 0.5 && !inCore(p[0], p[1], 0.5) && wallDist(p[0], p[1], yi)[0] > 0.2); }
+        const l = Math.hypot(x1 - x0, z1 - z0), n = Math.max(2, Math.round(l / 0.2)), ok = []; for (let i = 0; i <= n; i++) { const p = wp(x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n); ok.push(houseDist(p[0], p[1], 2)[0] > 0.15 && roadDist(p[0], p[1]) > 0.5 && !inCore(p[0], p[1], 0.5) && wallDist(p[0], p[1], yi)[0] > 0.2 && !doorway(p[0], p[1])); }
         const mx = px < -50 ? 2.2 : 9; for (let i = 0; i <= n; ) { if (!ok[i]) { i++; continue; } let j = i; while (j < n && ok[j + 1] && ((j + 1 - i) * l) / n <= mx) j++; if (((j - i) * l) / n > 0.5) { const A = [x0 + ((x1 - x0) * i) / n, z0 + ((z1 - z0) * i) / n], B2 = [x0 + ((x1 - x0) * j) / n, z0 + ((z1 - z0) * j) / n]; WALLS.push([yi, ...A, ...B2, !ok[i - 1], !ok[j + 1]]); } i = j === i ? i + 1 : j < n && ok[j + 1] ? j : j + 1; }
       };
       const wall1 = (x0, z0, x1, z1, gate) => { if (!gate) return put(x0, z0, x1, z1); const l = Math.hypot(x1 - x0, z1 - z0), ux = (x1 - x0) / l, uz = (z1 - z0) / l, m = l / 2; put(x0, z0, x0 + ux * (m - 1.7), z0 + uz * (m - 1.7)); put(x0 + ux * (m + 1.7), z0 + uz * (m + 1.7), x1, z1); };
@@ -496,6 +497,7 @@
       c.forEach((p, k) => { const q2 = c[(k + 1) % 4]; SEGS.push([p[0], p[1], q2[0], q2[1]]); });
       const xs2 = c.map((p) => p[0]), zs2 = c.map((p) => p[1]), bb = [Math.min(...xs2), Math.max(...xs2), Math.min(...zs2), Math.max(...zs2)];
       if (!PL && bb[1] > -46 && bb[0] < 58 && bb[3] > -20 && bb[2] < 76) yn.push(Object.assign(bb, { id: undefined }));
+      if (h[8]) return; // 姥爷家的两栋另外做（lyj.js）
       if (near && h[2] * h[3] < 34) vhouse(SMALL, h, r, true);
       else if (near) {
         const K = Kit(), top = vhouse(K, h, r, true), m = K.mesh(kitMat); m.castShadow = m.receiveShadow = true; G.add(m);

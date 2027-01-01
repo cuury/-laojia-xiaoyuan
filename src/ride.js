@@ -5,9 +5,9 @@
    */
   function buildRide({ X, LOW, LIFE: L, rnd, OG, WORLD, mine, water }) { // mine()：眼下这边村子的 LIFE，用来躲开路上别的人；water()：姥爷村里的水塘
     const { Mk, mesh, step, setHand, grip, VL, TALK } = L, hyp = Math.hypot, TAU = Math.PI * 2, clamp = (v, a, b) => Math.max(a, Math.min(b, v)), ease = (t) => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t)), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), OF = VIL3.OFF;
-    /* ---------- 路：大门里 → 马路 → 田 → 姥爷家村口 → 拐进村里的小路 ---------- */
-    const raw = [[4.1, 1.8], [4.2, -1.5], [4.6, -4.6], [6.8, -6.9], [10.5, -7.6]], R0 = VIL2.R[0].slice(1).map((p) => [p[0] + OF[0], p[1] + OF[1]]); let iE = 0, bd = 1e9; VIL3.WAY.forEach((p, i) => { const d = hyp(p[0] - R0[0][0], p[1] - R0[0][1]); if (d < bd) { bd = d; iE = i; } });
-    for (let i = 3; i < iE; i++) raw.push(VIL3.WAY[i]); for (const p of R0) { raw.push(p); if (p[1] - OF[1] < 32) break; }
+    /* ---------- 路：大门里 → 马路 → 田 → 姥爷家村口 → 大路边拐进姥爷家院子 ---------- */
+    const raw = [[4.1, 1.8], [4.2, -1.5], [4.6, -4.6], [6.8, -6.9], [10.5, -7.6]], R0 = VIL2.YE.map((p) => [p[0] + OF[0], p[1] + OF[1]]); let iE = 0, bd = 1e9; VIL3.WAY.forEach((p, i) => { const d = hyp(p[0] - R0[0][0], p[1] - R0[0][1]); if (d < bd) { bd = d; iE = i; } });
+    for (let i = 3; i < iE; i++) raw.push(VIL3.WAY[i]); raw.push(...R0);
     const W0 = [0]; for (let i = 1; i < raw.length; i++) W0.push(W0[i - 1] + hyp(raw[i][0] - raw[i - 1][0], raw[i][1] - raw[i - 1][1])); const S = Math.floor(W0[W0.length - 1]), N = S + 1;
     const line = Array.from({ length: N }, (_, s) => { let i = 1; while (i < raw.length - 1 && W0[i] < s) i++; const k = (s - W0[i - 1]) / (W0[i] - W0[i - 1] || 1), a = raw[i - 1], b = raw[i]; return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k]; });
     const blur = (src, sg) => src.map((_, i) => { const n = Math.min(Math.ceil(sg * 2.5), i, N - 1 - i), o = src[0].map(() => 0); let w9 = 0; for (let k = -n; k <= n; k++) { const g = Math.exp((-k * k) / (2 * sg * sg)), p = src[i + k]; w9 += g; for (let j = 0; j < o.length; j++) o[j] += p[j] * g; } return o.map((v) => v / w9); });
@@ -33,7 +33,7 @@
     ];
     const VB = [
       { s: 0, dur: 9.4, go: [[0, 0], [1.6, 0.3], [5.4, 7], [9.4, 21]], lat: 0.1, act: "skip", cam: [[0, "f", -2.5, 5.2, 1.9], [4.6, "f", -2.6, 5.2, 1.9], [6.6, "x", 15, -2.6, 2.0]], say: [[0.3, "姥爷，我回去啦！", "me"], [3.2, "路上慢点，过几天再来！", "lye"]] },
-      { s: S - 1012, dur: 5.0, go: [[0, 0], [5, 17]], lat: 0, act: "plane", cam: [[0, "f", 0.55, 6.6, 2.4], [5, "f", 0.95, 6.0, 1.9]] },
+      { s: S - SX - 262, dur: 5.0, go: [[0, 0], [5, 17]], lat: 0, act: "plane", cam: [[0, "f", 0.55, 6.6, 2.4], [5, "f", 0.95, 6.0, 1.9]] },
       { s: S - SX - 78, dur: 7.6, go: [[0, 0], [1.8, 2.3], [5.0, 2.3], [7.6, 7.2]], lat: 1.7, act: "pick", cam: [[0, "f", -0.9, 4.8, 1.7], [4.6, "f", -1.5, 4.0, 1.3], [7.6, "f", -1.1, 5.2, 1.7]] },
       { s: S - SX + 68, dur: 8.6, go: [[0, 0], [3, 5.6], [5.2, 10.6], [6.4, 11.8], [8.6, 14.4]], lat: -0.2, act: "fly", cam: [[0, "f", 1.0, 6.6, 2.1], [8.6, "f", 1.25, 6.2, 1.9]], say: [[3.4, "这就回去啦？", "far"], [5.2, "哎！", "me"]] },
       { s: S - 400, dur: 5.6, go: [[0, 0], [5.6, 7.6]], lat: 1.2, act: "stick", cam: [[0, "f", -1.0, 5.2, 1.8], [5.6, "f", -1.5, 4.8, 1.6]] },
@@ -47,11 +47,11 @@
     const ETA = [VB, VT].map((V) => { const o = new Float32Array(N); let u = 0; for (let t = 0; t <= V.end; t += 0.1) { const a = anchor(V, t); while (u < N && u <= a) o[u++] = t; } while (u < N) o[u++] = V.end; return o; }), meet = (to, s) => ETA[to ? 1 : 0][clamp(Math.round(to ? s : S - s), 0, N - 1)];
 
     /* ---------- 人 ---------- */
-    const LK = L.LOOK; Object.assign(VL, { rlye: { ...VL.grandpa, top: 0x3c4a5c, coat: 0x34404e, skin: 0xcfa484 }, rjiu: { ...LK["ucard#2"], top: 0x8a8f86, coat: 0x4c5a6a, stubble: 1 }, rf1: L.bare("farmer", L.hat), rf2: L.bare("wife", L.hat), rf3: L.bare("farmer2", L.hat) });
+    const LK = L.LOOK; Object.assign(VL, { rlye: { ...VL.grandpa, top: 0x3c4a5c, coat: 0x34404e, skin: 0xcfa484 }, rjiu: { ...LK["ucard#2"], top: 0x8a8f86, coat: 0x4c5a6a, stubble: 1 }, rme: { ...VL.eboy, hair: "crop", top: 0x4f95bd, pat: 0, coat: 0x4a92c0, pants: 0x7fb0cc, band: 0xd3ab68, nohat: 1, scarf: 0x4a92c0 }, rf1: L.bare("farmer", L.hat), rf2: L.bare("wife", L.hat), rf3: L.bare("farmer2", L.hat) });
     let O = null; const V = new w(), IT = new tn();
     function make() {
       const G = new nt(); G.name = "ride"; WORLD.add(G); const o = { G, act: [] }, pr = (id, s) => { const p = L.person(id, s); G.add(p.o); return p; };
-      o.me = pr("eboy", 0.84); o.me.o.rotation.order = "YXZ"; o.ma = pr("emom", 0.98); o.lye = pr("rlye", 0.97); o.jiu = pr("rjiu", 1);
+      o.me = pr("rme", 0.84); o.me.o.rotation.order = "YXZ"; o.ma = pr("emom", 0.98); o.lye = pr("rlye", 0.97); o.jiu = pr("rjiu", 1);
       const add = (a) => { o.act.push(a); return a; }, W = (id, s, sm, dir, lat, v, more) => add({ k: "walk", p: pr(id, s), sm, dir, lat: lat * dir, v, r: 0.35, sh: [0.62, 0.5], ...more });
       // 咱村里
       W("kidD", 0.68, 22, 0, 0, 0, { k: "stand", x: 14.6, z: -5.0, wave: 1, kid: 1 }); if (!LOW) W("kidC", 0.74, 24, 0, 0, 0, { k: "stand", x: 15.7, z: -4.7, wave: 1, kid: 1 });
