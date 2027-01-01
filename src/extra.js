@@ -975,13 +975,20 @@
     const tmpV = new w();
 
     /* ---------- 10. 自动画质：手机卡就降，顺就升 ---------- */
-    const AQ = { level: LOW ? 2 : 3, max: 3, frames: 0, t0: performance.now(), good: 0, bad: 0, warm: performance.now() + 8000, applied: -1 };
-    const levels = [
+    const AQ = { level: LOW ? 2 : 4, max: LOW ? 3 : 5, frames: 0, t0: performance.now(), good: 0, bad: 0, warm: performance.now() + (LOW ? 8000 : 5000), applied: -1, last: 0, want: 0 };
+    const levels = LOW ? [
       { pr: 0.85, shadow: false, far: false },
       { pr: 1, shadow: false, far: true },
       { pr: 1.25, shadow: true, far: true },
-      { pr: LOW ? 1.6 : 2, shadow: true, far: true },
-    ];
+      { pr: 1.6, shadow: true, far: true },
+    ] : [
+      { pr: 0.8, shadow: false, far: true },
+      { pr: 1, shadow: false, far: true },
+      { pr: 1, shadow: true, far: true, sh: 4 },
+      { pr: 1.25, shadow: true, far: true, sh: 3 },
+      { pr: 1.5, shadow: true, far: true, sh: 2 },
+      { pr: 2, shadow: true, far: true, sh: 2 },
+    ]; // sh：隔几帧算一次影子
     function applyQuality() {
       const L = levels[AQ.level];
       const pr = Math.min(devicePixelRatio, L.pr);
@@ -994,9 +1001,11 @@
         Ae.traverse((o) => o.material && [].concat(o.material).forEach((m) => (m.needsUpdate = true)));
       }
       trees.trunk.visible = trees.crown.visible = L.far;
-      AQ.applied = AQ.level;
+      AQ.applied = AQ.level; window.__shEvery = L.sh || 2;
       window.__quality = AQ.level;
+      AQ.warm = Math.max(AQ.warm, performance.now() + 2500); // 刚换过档会顿一下，不算
     }
+    if (!LOW) applyQuality();
     function tickQuality() {
       if (X.show || document.hidden) { AQ.frames = 0; AQ.t0 = performance.now(); return; }
       AQ.frames++;
@@ -1006,8 +1015,11 @@
       AQ.frames = 0; AQ.t0 = now;
       window.__fps = fps;
       if (now < AQ.warm) return; // 刚打开时要编译着色器，会卡一下，不算
-      if (fps < 24) { AQ.good = 0; if (++AQ.bad >= 2 && AQ.level > 0) { AQ.level--; AQ.bad = 0; applyQuality(); } }
-      else if (fps > 55) { AQ.bad = 0; if (++AQ.good >= 3 && AQ.level < AQ.max) { AQ.level++; AQ.good = 0; applyQuality(); } }
+      if (AQ.want) { // 刚升过一档：要是又卡了，退回去，以后不再往上试
+        if (fps < AQ.want) { AQ.level--; AQ.max = AQ.level; AQ.good = AQ.bad = 0; AQ.want = 0; applyQuality(); return; } AQ.want = 0;
+      }
+      if (fps < (LOW ? 24 : 40)) { AQ.good = 0; if (++AQ.bad >= 2 && AQ.level > 0) { AQ.level--; AQ.bad = 0; applyQuality(); } }
+      else if (fps > 55) { AQ.bad = 0; if (++AQ.good >= 3 && AQ.level < AQ.max) { AQ.level++; AQ.good = 0; AQ.want = LOW ? 30 : 48; applyQuality(); } }
       else { AQ.good = 0; AQ.bad = 0; }
     }
     window.__env = { ENVU, stars, moon, trees, clumpGeo, leafTex, swayLeaves, hills, lits, houseSpots, FAR, U, X, puddles, get bd() { return [solidParts, ghostParts]; }, noBd() { solidParts.concat(ghostParts).forEach((o) => o.parent && o.parent.remove(o)); solidParts = []; ghostParts = []; } };

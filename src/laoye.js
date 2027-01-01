@@ -173,6 +173,11 @@
     post.push((dt) => { const x = Le.position.x + OG[0], z = Le.position.z + OG[1], near = inM(x, z, -25) && (X.walk || Le.position.y < 60) && !TR; if (near && !L3) grass(); if (!L3) return; const p = Le.position, t = Rt.target; p.x += OG[0]; p.z += OG[1]; t.x += OG[0]; t.z += OG[1]; try { for (const f of T3) f(dt); } finally { p.x -= OG[0]; p.z -= OG[1]; t.x -= OG[0]; t.z -= OG[1]; } if (!near && !inM(t.x + OG[0], t.z + OG[1], -25)) for (const c of car3 || (car3 = [].concat(...MIDG.children.filter((g) => g.name === "weeds").map((g) => g.children.filter((m) => m.name === "carpet"))))) c.visible = false; });
     let car3 = null;
 
+    // 隔着一公里看不见的不画、不算影子：人、杂草、院里的零碎；走近了再放出来
+    { const far9 = (x, z, d) => { const a = Le.position.x + OG[0] - x, b = Le.position.z + OG[1] - z; return a * a + b * b + Le.position.y * Le.position.y * 0.3 > d * d; }, grp = (R, ns) => R.children.filter((c) => ns.includes(c.name)); let n0 = -1, n1 = -1, ga = [], gb = [], sv = new Map(), side = -1;
+      post.push(() => { if (Ae.children.length !== n0) { n0 = Ae.children.length; ga = grp(Ae, ["life", "weeds"]); } if (ROOT.children.length !== n1) { n1 = ROOT.children.length; gb = grp(ROOT, ["life", "weeds", "lyj"]); side = -1; }
+        const A = far9(2, 28, 620), B9 = far9(OF[0] + HM[0], OF[1] + HM[1], 620); for (const g of ga) g.visible = !A; for (const g of gb) g.visible = !B9;
+        const s9 = far9(2, 28, 300) ? (far9(OF[0] + HM[0], OF[1] + HM[1], 300) ? 2 : 1) : 0; if (s9 !== side) { side = s9; ROOT.traverse((m) => { if (!m.isMesh) return; if (!sv.has(m)) sv.set(m, m.castShadow); m.castShadow = s9 === 0 ? false : sv.get(m); }); } }); }
     // 日头：在院子里照着院子；到了姥爷家、走到田里，就跟着看的地方走，影子才落得到
     let base = null, foll = false, fr = 0, nc = 0, st9 = ""; const last = new w(1e9, 0, 0), foc = new w(), box9 = (n) => { const c = ri.shadow.camera; c.left = c.bottom = -n; c.right = c.top = n; c.updateProjectionMatrix(); };
     post.push(() => {
@@ -181,7 +186,7 @@
       if (f !== foll) { foll = f; box9(f ? 58 : 36); wn.shadowMap.needsUpdate = true; if (!f) { if (base) ri.position.copy(base).add(ln); ri.target.position.copy(ln); last.set(1e9, 0, 0); base = null; } }
       if (!f) return; if (!base) base = ri.position.clone().sub(ln);
       const nx9 = Math.round(p.x / 4) * 4, nz9 = Math.round(p.z / 4) * 4, mv = nx9 !== foc.x || nz9 !== foc.z; foc.set(nx9, 0, nz9); ri.target.position.copy(foc); ri.position.copy(base).add(foc); last.copy(ri.position);
-      fr++; const k = X.season + X.weather + Math.round(X.hour * 8); if (wn.shadowMap.enabled && (LOW ? mv || k !== st9 : fr % 2 === 0)) wn.shadowMap.needsUpdate = true; st9 = k;
+      fr++; const k = X.season + X.weather + Math.round(X.hour * 8); if (wn.shadowMap.enabled && (LOW ? mv || k !== st9 : fr % (window.__shEvery || 2) === 0)) wn.shadowMap.needsUpdate = true; st9 = k;
     });
 
     /* ---------- 按钮、镜头：在姥爷家时换成那边的 ---------- */

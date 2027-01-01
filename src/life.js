@@ -177,7 +177,7 @@
     const bare = (id, e) => Object.assign({}, VL[id], { extra: e || null });
     Object.assign(VL, { rkA: bare("wife", hat), rkB: bare("puller", hat), rkC: bare("grandpa2", hat), rkD: bare("wife2"), rkE: bare("rider", hat), sitpa: bare("grandpa2", hat), sitma: bare("grandma2"), farmer3: bare("farmer2", hat), porter2: bare("porter", hat), wife3: bare("wife"), kidA2: bare("kidA"), kidB2: bare("kidB") });
     const GEO = GEO0 || {}, Q0 = LOW ? 0.52 : 0.74;
-    const geoOf = (id, k) => { const c = GEO[id] || (GEO[id] = {}); return c[k] || (c[k] = PP.quality(Q0, () => buildPerson(VL[id], k))); };
+    const geoOf = (id, k, lo) => { const c = GEO[id] || (GEO[id] = {}), k9 = lo ? k + "~" : k; return c[k9] || (c[k9] = PP.quality(lo ? 0.34 : Q0, () => buildPerson(VL[id], k))); };
     const FOLK = [];
     function person(id, s) {
       const o = new nt(), up = new tn(); up.position.y = 0.82 * s; up.updateMatrix();
@@ -189,14 +189,15 @@
     }
     const setHand = (p, i, x, y, z) => p.o.userData.hands[i].position.set(x * p.s, (y - 0.82) * p.s, z * p.s);
     const camP = new w(), fru = new Da(), fm = new ft(), sph = new ms(new w(), 1.3);
-    let FR = 0;
+    let FR = 0, FRB = -1;
     // 动一个人：moved 这一帧走了几米；act 特别的姿势
     function step(p, dt, t, moved, act, wx, wz) {
       const ud = p.o.userData, s = p.s, kid = p.look.kid, sp = moved / Math.max(dt, 1e-3), run = sp > 1.9 * s;
       p.step += (moved * Math.PI) / ((run ? 0.92 : 0.6) * s); p.amp += ((sp > 0.08 ? (run ? 0.62 : p.look.old ? 0.3 : 0.42) : 0) - p.amp) * Math.min(1, dt * 8);
       p.acc += dt; sph.center.set(wx, 0.9 + HILL(wx, wz), wz); const d = sph.center.distanceTo(camP), k = p.n + FR;
+      if (!LOW) { const fa = d > (p.far ? 30 : 34); if (fa !== !!p.far && (GEO[p.lk] && GEO[p.lk][p.key + (fa ? "~" : "")] || FR !== FRB)) { FRB = FR; p.far = fa; p.body.geometry = geoOf(p.lk, p.key, fa); p.body.castShadow = !fa; } }
       if (!fru.intersectsSphere(sph) && k % 8) return; if (d > 160 && k % 6) return; if (d > (LOW ? 26 : 60) && k % (LOW ? 3 : 2)) return;
-      if (p.key !== seasonKey(X.season)) { if (FR === p.lastBuild) return; p.key = seasonKey(X.season); p.body.geometry = geoOf(p.lk, p.key); }
+      if (p.key !== seasonKey(X.season)) { if (FR === p.lastBuild) return; p.key = seasonKey(X.season); p.body.geometry = geoOf(p.lk, p.key, p.far); }
       const a = Math.sin(p.step) * p.amp, L = ud.legs, up = ud.upper; L[0].rotation.z = a; L[1].rotation.z = -a; up.rotation.z = -p.lean - (run ? 0.12 : 0);
       for (let i = 0; i < 2; i++) { const h = ud.hands[i], r = h.userData.rest, q2 = (i ? 1 : -1) * a; h.position.set(r.x + q2 * 0.52 * s + (run ? 0.12 * s : 0), r.y + (Math.abs(q2) * 0.1 + (run ? 0.2 : 0)) * s, r.z); }
       if (act) act(p, t, dt);
@@ -343,14 +344,14 @@
     const stoolG = Mk().box(-0.16, 0.16, 0.3, 0.34, -0.12, 0.12, 0x8a6a44).box(-0.13, -0.09, 0, 0.3, -0.1, -0.06, 0x6f5436).box(0.09, 0.13, 0, 0.3, -0.1, -0.06, 0x6f5436).box(-0.13, -0.09, 0, 0.3, 0.06, 0.1, 0x6f5436).box(0.09, 0.13, 0, 0.3, 0.06, 0.1, 0x6f5436).geo();
     { // 门口晒太阳、剥玉米的老人
       const ids = [["grandpa2", "grandma"], ["grandma2"], ["grandma"], ["grandpa2"], ["wife2", "grandma"], ["grandpa2"]].slice(0, many(6, 3)); let n = 0;
-      for (const d of DOORS) { if (n >= ids.length) break; if (d.d < 24 || used.some((u) => hyp(u[0] - d.x, u[1] - d.z) < 24)) continue; const sd = [1, -1].find((s) => { const x = d.x + d.c * s * 1.9 + d.s * 0.85, z = d.z - d.s * s * 1.9 + d.c * 0.85; return room(x, z, 0.8) > 0.6 && room(x + d.s * 0.6, z + d.c * 0.6, 0.8) > 0.6 && roadDist(x, z) > 1; }); if (!sd) continue; used.push([d.x, d.z]);
+      for (const d of DOORS) { if (n >= ids.length) break; if (d.d < 24 || DJ9.some((k) => hyp(k[0] - d.x, k[1] - d.z) < 46) || used.some((u) => hyp(u[0] - d.x, u[1] - d.z) < 24)) continue; const sd = [1, -1].find((s) => { const x = d.x + d.c * s * 1.9 + d.s * 0.85, z = d.z - d.s * s * 1.9 + d.c * 0.85; return room(x, z, 0.8) > 0.6 && room(x + d.s * 0.6, z + d.c * 0.6, 0.8) > 0.6 && roadDist(x, z) > 1; }); if (!sd) continue; used.push([d.x, d.z]);
         const f0 = Math.atan2(-d.c, d.s), mem = []; ids[n].forEach((id, k) => { const u = 1.9 + k * 0.85, x = d.x + d.c * sd * u + d.s * 0.85, z = d.z - d.s * sd * u + d.c * 0.85; if (k && room(x, z, 0.6) < 0.5) return; const p = person({ grandpa2: "sitpa", grandma2: "sitma" }[id] || id, 0.96), st = mesh(stoolG); mem.push({ p, x, z, ry: f0 + (k ? 0.35 : -0.25) * sd, sit: 0.36 }, { o: st, x, z, ry: f0 }); });
         spot({ kind: "sit", mem, on: (h) => !wet() && X.season !== "snow" && (X.season === "summer" ? Math.max(span(h, 6.4, 10.2), span(h, 16.8, 21.2)) : cold() ? span(h, 9.4, 15.8) : Math.max(span(h, 7.8, 11.8), span(h, 13.6, 18.4))) > 0.4 + (n % 3) * 0.12, talk: mem.length > 2 }); n++; } }
     // 场子里追着玩的孩子：找一块没有遮挡的空地
     const open = (r, d0, d1, ok) => { let best = null, bs = -1; for (let i = 0; i < 900; i++) { const a = R() * TAU, d = rr(d0, d1), x = HOME[0] + Math.cos(a) * d, z = HOME[1] + Math.sin(a) * d; if (used.some((u) => hyp(u[0] - x, u[1] - z) < 14)) continue; if (room(x, z, r + 0.6) < r + 0.4 || inPond(x, z) || roadDist(x, z) < r + 0.7 || (ok && !ok(x, z))) continue; let bad = false; for (let k = 0; k < 10 && !bad; k++) { const u = x + Math.cos(k * 0.63) * r, v = z + Math.sin(k * 0.63) * r; bad = room(u, v, 0.6) < 0.5 || inCrop(u, v) || inPond(u, v); } if (bad || inCrop(x, z)) continue; const sc = 200 - d + R() * 20; if (sc > bs) { bs = sc; best = [x, z]; } } if (best) used.push(best); return best; };
     for (let i = 0; i < many(2, 1); i++) { const c = open(3.2, 30, 110); if (!c) continue; const ids = i ? ["kidB2", "kidD", "kidE"] : ["kidC", "kidA2", "kidD", "kidE"].slice(0, many(4, 3)); spot({ kind: "play", c, r: 2.7, mem: ids.map((id, k) => ({ p: person(id, 0.66 + 0.04 * k), a: (k / ids.length) * TAU, x: c[0], z: c[1], ry: 0, sp: 1 })), on: (h) => !wet() && (X.season === "snow" ? span(h, 9, 17) : WANT.kids(h)) > 0.4 }); }
     // 路口站着聊天的
-    { let n = 0; for (let k = 0; k < 400 && n < many(3, 1); k++) { const i = (R() * NX.length) | 0; if (hyp(NX[i] - HOME[0], NZ[i] - HOME[1]) > 130) continue; const a = R() * TAU, x = NX[i] + Math.cos(a) * (NW[i] / 2 + 1.2), z = NZ[i] + Math.sin(a) * (NW[i] / 2 + 1.2); if (roadDist(x, z) < 0.75 || room(x, z, 1.5) < 1.3 || inCrop(x, z) || used.some((u) => hyp(u[0] - x, u[1] - z) < 26)) continue; used.push([x, z]); const ids = [["grandpa", "farmer3"], ["wife2", "wife3", "grandma"], ["puller", "rider"]][n], mem = ids.map((id, j) => { const b = a + (j / ids.length) * TAU, X1 = x + Math.cos(b) * 0.55, Z1 = z + Math.sin(b) * 0.55; return { p: person(id, 0.97), x: X1, z: Z1, ry: Math.atan2(-(z - Z1), x - X1) }; }); const n1 = n; spot({ kind: "chat", mem, talk: 1, on: (h) => !wet() && Math.max(span(h, 7.4, 11.2), span(h, 15, 19.4)) * noon(h) > 0.35 + n1 * 0.15 }); n++; } }
+    { let n = 0; for (let k = 0; k < 400 && n < many(3, 1); k++) { const i = (R() * NX.length) | 0; if (hyp(NX[i] - HOME[0], NZ[i] - HOME[1]) > 130) continue; const a = R() * TAU, x = NX[i] + Math.cos(a) * (NW[i] / 2 + 1.2), z = NZ[i] + Math.sin(a) * (NW[i] / 2 + 1.2); if (roadDist(x, z) < 0.75 || DJ9.some((k) => hyp(k[0] - x, k[1] - z) < 46) || room(x, z, 1.5) < 1.3 || inCrop(x, z) || used.some((u) => hyp(u[0] - x, u[1] - z) < 26)) continue; used.push([x, z]); const ids = [["grandpa", "farmer3"], ["wife2", "wife3", "grandma"], ["puller", "rider"]][n], mem = ids.map((id, j) => { const b = a + (j / ids.length) * TAU, X1 = x + Math.cos(b) * 0.55, Z1 = z + Math.sin(b) * 0.55; return { p: person(id, 0.97), x: X1, z: Z1, ry: Math.atan2(-(z - Z1), x - X1) }; }); const n1 = n; spot({ kind: "chat", mem, talk: 1, on: (h) => !wet() && Math.max(span(h, 7.4, 11.2), span(h, 15, 19.4)) * noon(h) > 0.35 + n1 * 0.15 }); n++; } }
 
     /* ---------- 塘边：洗衣服的石板、水草；草地上吃草的牛 ---------- */
     const KP = VIL.K.flatMap((k) => k.slice(1)); let washP = null;
