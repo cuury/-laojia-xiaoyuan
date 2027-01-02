@@ -168,6 +168,14 @@ for k,(nm,e) in enumerate([('MAIN',0),('CAN',0),('CAN',1),('FW',1),('SW',1),('NB
     while s<620: s+=20; t=h+amp*math.sin(s/150); q=q+20*np.array([math.cos(t),math.sin(t)]); pts.append(q.copy())
     D['RE'].append([CW[nm]]+R3(pts))
 print('底板',D['P'],'路面点',sum(len(r) for q in D['RP'] for r in q),'块',len(D['RP']))
+# 小水渠：别处的树和灌木一棵不动，只把压在渠上、沟上、路上的去掉
+sm=lambda ps,e,k:[[r2(c) for c in q] for q in LineString(net.smooth(ps,e)).segmentize(1).coords]; sm=(lambda f:lambda ps,e,k:(lambda l:[[r2(c) for c in l.interpolate(i*l.length/round(l.length/k)).coords[0]] for i in range(round(l.length/k)+1)])(LineString(f(ps,e,k))))(sm); old=[i for i,k in enumerate(D['K']) if k[0]==1.8][0]; XL=[T(p) for p in g.XQ]; D['XQ']=sm(XL,1.6,2); xs=[p[0] for p in D['XQ']]; zs=[p[1] for p in D['XQ']]; D['XQB']=[r1(min(xs)),r1(min(zs)),r1(max(xs)),r1(max(zs))]
+D['XO']=[sm([T(p) for p in o],.8,1) for o in g.XO]; l9=LineString(D['XQ']); D['XB']=[r2(c) for c in l9.interpolate(l9.project(Point(T(g.XB)))).coords[0]]
+D['K'][old]=[g.K2[1.8][0]]+R3(thin(net.smooth(clipl([T(p) for p in g.K2[1.8][1:]]),2.6),4)); D['K'][old+1]=[g.K2['X'][0]]+R3(thin(net.smooth(clipl([T(p) for p in g.K2['X'][1:]]),1.2),3))
+no=unary_union([l9.buffer(2.5),Point(T((208.6,112.6))).buffer(3.4),Point(D['XB']).buffer(4.3)]+[LineString(o).buffer(.95) for o in D['XO']]+[LineString(k[1:]).buffer(k[0]/2+.5) for k in(D['K'][old],D['K'][old+1])]); n0=[len(D[k]) for k in('TT','T','S')]
+for k,pad in(('TT',0),('T',.3),('S',.3)): D[k]=[t for t in D[k] if no.distance(Point(t[:2]))>pad*(t[2] if k!='TT' else 1)]
+D['NW'].append([[r1(c) for c in T(p)] for p in((206.2,113.5),(209.4,113.5),(209.4,111.2),(206.2,111.2))])   # 抽水机跟前不长草
+print('小水渠',len(D['XQ']),'点',round(l9.length),'米；让开的树',n0,[len(D[k]) for k in('TT','T','S')])
 D['HM']=[r1(c) for c in T(g.HM)]; D['YE']=R3([T(p) for p in g.YE]); D['GO']=[r1(c) for c in T((157,-224))]
 js='''  /* 姥爷家那个村子的平面数据：照卫星图描的：北半边 2014 年，南半边 2026 年（src/tools/conv3.py 生成），格式同 vdata.js；原点是村子当中。
    * 多出来的：GP 地面（水渠把底板切成两块）  BR 桥两头  CL 水渠中线  CE 水渠两边的坎 [北, 南]  MW 主街宽  HM 村中心  GO 南边村口；W 里的 c = 水渠 */
