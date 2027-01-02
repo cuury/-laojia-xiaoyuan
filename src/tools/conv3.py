@@ -168,14 +168,24 @@ for k,(nm,e) in enumerate([('MAIN',0),('CAN',0),('CAN',1),('FW',1),('SW',1),('NB
     while s<620: s+=20; t=h+amp*math.sin(s/150); q=q+20*np.array([math.cos(t),math.sin(t)]); pts.append(q.copy())
     D['RE'].append([CW[nm]]+R3(pts))
 print('底板',D['P'],'路面点',sum(len(r) for q in D['RP'] for r in q),'块',len(D['RP']))
-# 小水渠：别处的树和灌木一棵不动，只把压在渠上、沟上、路上的去掉
-sm=lambda ps,e,k:[[r2(c) for c in q] for q in LineString(net.smooth(ps,e)).segmentize(1).coords]; sm=(lambda f:lambda ps,e,k:(lambda l:[[r2(c) for c in l.interpolate(i*l.length/round(l.length/k)).coords[0]] for i in range(round(l.length/k)+1)])(LineString(f(ps,e,k))))(sm); old=[i for i,k in enumerate(D['K']) if k[0]==1.8][0]; XL=[T(p) for p in g.XQ]; D['XQ']=sm(XL,1.6,2); xs=[p[0] for p in D['XQ']]; zs=[p[1] for p in D['XQ']]; D['XQB']=[r1(min(xs)),r1(min(zs)),r1(max(xs)),r1(max(zs))]
-D['XO']=[sm([T(p) for p in o],.8,1) for o in g.XO]; l9=LineString(D['XQ']); D['XB']=[r2(c) for c in l9.interpolate(l9.project(Point(T(g.XB)))).coords[0]]
-D['K'][old]=[g.K2[1.8][0]]+R3(thin(net.smooth(clipl([T(p) for p in g.K2[1.8][1:]]),2.6),4)); D['K'][old+1]=[g.K2['X'][0]]+R3(thin(net.smooth(clipl([T(p) for p in g.K2['X'][1:]]),1.2),3))
-no=unary_union([l9.buffer(2.5),Point(T((208.6,112.6))).buffer(3.4),Point(D['XB']).buffer(4.3)]+[LineString(o).buffer(.95) for o in D['XO']]+[LineString(k[1:]).buffer(k[0]/2+.5) for k in(D['K'][old],D['K'][old+1])]); n0=[len(D[k]) for k in('TT','T','S')]
-for k,pad in(('TT',0),('T',.3),('S',.3)): D[k]=[t for t in D[k] if no.distance(Point(t[:2]))>pad*(t[2] if k!='TT' else 1)]
-D['NW'].append([[r1(c) for c in T(p)] for p in((206.2,113.5),(209.4,113.5),(209.4,111.2),(206.2,111.2))])   # 抽水机跟前不长草
-print('小水渠',len(D['XQ']),'点',round(l9.length),'米；让开的树',n0,[len(D[k]) for k in('TT','T','S')])
+# 小水渠：别处的树和灌木一棵不动，只把压在埂面上的高树挪到坡上、矮的去掉
+sm=lambda ps,e,k:(lambda l:[[r2(c) for c in l.interpolate(i*l.length/round(l.length/k)).coords[0]] for i in range(round(l.length/k)+1)])(LineString(net.smooth(ps,e)))
+old=[i for i,k in enumerate(D['K']) if k[0]==1.8][0]; old2=next(i for i,k in enumerate(g.K) if k[0]==1.4 and k[1:]==[(298,-203),(214,-193)]); D['XQ']=sm([T(p) for p in g.XQ],2,2); xs=[p[0] for p in D['XQ']]; zs=[p[1] for p in D['XQ']]; D['XQB']=[r1(min(xs)),r1(min(zs)),r1(max(xs)),r1(max(zs))]
+D['XO']=[sm([T(p) for p in o],.5,1.5) for o in g.XO]; l9=LineString(D['XQ']); D['XB']=[[r2(c) for c in l9.interpolate(l9.project(Point(T(p)))).coords[0]] for p in g.XB]
+for k,i,e,t in((1.8,old,2,4),('X',old+1,1,3),('Y',old2,1,3)): D['K'][i]=[g.K2[k][0]]+R3(thin(net.smooth(clipl([T(p) for p in g.K2[k][1:]]),e),t))
+no=unary_union([Point(T((208.5,112.6))).buffer(3.4)]+[Point(p).buffer(8) for p in D['XB']]+[LineString(o[2:]).buffer(.95) for o in D['XO']]+[LineString(k[1:]).buffer(k[0]/2+.5) for k in(D['K'][i] for i in(old,old+1,old2))]); n0=[len(D[k]) for k in('TT','T','S')]; nm=nk=0; r7=np.random.default_rng(77); bad9=unary_union([WAT.buffer(1),ROADS.buffer(1.2),no]+[Polygon(corners(*h[:5])).buffer(2.4) for h in hs]+[Polygon(corners(*y[:5])).buffer(.5) for y in D['Y']]); keep=[]
+for t in D['TT']:
+    q=Point(t[:2]); d=l9.distance(q)
+    if d>3.9 and no.distance(q)>0: keep.append(t); continue
+    c=np.array(l9.interpolate(l9.project(q)).coords[0]); v=np.array(t[:2])-c; v=v/(np.hypot(*v) or 1); w=(c+v*(4.3+r7.random()*.6)) if d<=3.9 else np.array(t[:2])
+    for a in(0,2,-2,4,-4,6,-6):
+        u=w+np.array([-v[1],v[0]])*a; q=Point(u)
+        if 4.1<l9.distance(q)<5.6 and bad9.distance(q)>0 and all((u[0]-k[0])**2+(u[1]-k[1])**2>9 for k in D['TT'] if k is not t) and all((u[0]-k[0])**2+(u[1]-k[1])**2>9 for k in keep): keep.append([r1(u[0]),r1(u[1])]+t[2:]); nm+=1; break
+    else: nk+=1
+D['TT']=keep
+for k in('T','S'): D[k]=[t for t in D[k] if no.distance(Point(t[:2]))>.3*t[2] and l9.distance(Point(t[:2]))>4.5+.35*t[2]]
+D['NW'].append([[r1(c) for c in T(p)] for p in((206.0,113.5),(209.3,113.5),(209.3,111.2),(206.0,111.2))])   # 抽水机跟前不长草
+bx=l9.buffer(4.95); print('小水渠',len(D['XQ']),'点',round(l9.length),'米；高树挪',nm,'去',nk,'；',n0,[len(D[k]) for k in('TT','T','S')],'；压着：水',round(bx.intersection(WAT).area,1),'房',[round(bx.intersection(Polygon(corners(*h[:5]))).area,1) for h in hs if bx.intersects(Polygon(corners(*h[:5])))],'院',[round(bx.intersection(Polygon(corners(*y[:5]))).area,1) for y in D['Y'] if bx.intersects(Polygon(corners(*y[:5])))],'田',round(bx.intersection(XU).area,1),'菜地',round(bx.intersection(FU).area,1),'路',round(bx.intersection(ROADS).area,1))
 D['HM']=[r1(c) for c in T(g.HM)]; D['YE']=R3([T(p) for p in g.YE]); D['GO']=[r1(c) for c in T((157,-224))]
 js='''  /* 姥爷家那个村子的平面数据：照卫星图描的：北半边 2014 年，南半边 2026 年（src/tools/conv3.py 生成），格式同 vdata.js；原点是村子当中。
    * 多出来的：GP 地面（水渠把底板切成两块）  BR 桥两头  CL 水渠中线  CE 水渠两边的坎 [北, 南]  MW 主街宽  HM 村中心  GO 南边村口；W 里的 c = 水渠 */

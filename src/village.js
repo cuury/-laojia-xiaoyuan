@@ -11,11 +11,16 @@
   const CANY = (d) => { let i = 1; while (i < CANP.length - 1 && CANP[i][0] < d) i++; const a = CANP[i - 1], b = CANP[i], t = Math.max(0, Math.min(1, (d - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; };
   // 水渠上那座拱桥：中心、方向、半长、桥面中间比两头高多少（咱村坐标）；跟 app.src.js 里 project_vertex 那几个数一致
   const BRG = { x: 169.327, z: -1133.858, ux: 0.8467, uz: -0.5321, h: 19.5, r: 1.7 };
-  // 姥爷家塘东边那条小水渠：离渠中线几米、多高（渠身比两边的地高出 0.8 米）；XQD = 离它几米，XQH = 人从上头过时脚下多高（姥爷家坐标）
-  const XQP = [[0, 0.34], [0.2, 0.34], [0.4, 0.81], [0.52, 0.81], [0.54, 0.77], [0.88, 0.755], [1.1, 0.63], [1.52, 0.25], [1.98, -0.05]];
+  // 姥爷家塘东边那条土渠：梯形的土埂，面宽 6.2 米、底宽 9.9 米、高 1.1 米，当中一条水沟，两边埂面走人骑车。离渠中线几米、多高；两头 4.2 米慢慢矮下去；水沟从 D0 米开到离头 D1 米
+  const XQP = [[0.85, 1.08], [1.2, 1.1], [3.1, 1.1], [3.35, 1.03], [4.95, -0.05]], XQG = { H: 1.1, T: 3.1, F: 4.95, D0: 5, D1: 6.5, W: 0.85 };
   const XQY = (d) => { let i = 1; while (i < XQP.length - 1 && XQP[i][0] < d) i++; const a = XQP[i - 1], b = XQP[i], t = Math.max(0, Math.min(1, (d - a[0]) / (b[0] - a[0]))); return a[1] + (b[1] - a[1]) * t; };
-  const XQD = (x, z) => { const l = VIL2.XQ, b = VIL2.XQB; if (x < b[0] - 9 || x > b[2] + 9 || z < b[1] - 9 || z > b[3] + 9) return 99; let m = 99; for (let i = 1; i < l.length; i++) { const u = l[i - 1], ex = l[i][0] - u[0], ez = l[i][1] - u[1], t = Math.max(0, Math.min(1, ((x - u[0]) * ex + (z - u[1]) * ez) / (ex * ex + ez * ez || 1))), d = Math.hypot(x - u[0] - ex * t, z - u[1] - ez * t); if (d < m) m = d; } return m; };
-  const XQH = (x, z) => { const d = XQD(x, z); if (d > 3.7) return 0; const B9 = VIL2.XB, k = Math.hypot(x - B9[0], z - B9[1]), on = Math.sqrt(Math.max(0, k * k - d * d)) < 0.85 ? (0.84 * Math.min(1, (3.7 - d) / 2.8)) : 0; return Math.max(0, on, d < 0.88 ? 0.79 : XQY(d)); };
+  const XQS = () => VIL2.XQS || (VIL2.XQS = VIL2.XQ.reduce((o, p, i, l) => (o.push(i ? o[i - 1] + Math.hypot(p[0] - l[i - 1][0], p[1] - l[i - 1][1]) : 0), o), []));
+  const XQK = (s) => { const S = XQS(), t = Math.max(0, Math.min(1, Math.min(s, S[S.length - 1] - s) / 4.2)); return t * t * (3 - 2 * t); };
+  // 离渠最近的那一点：d 离中线几米（西边正、东边负），s 顺着渠走了几米
+  const XQN = (x, z) => { const l = VIL2.XQ, b = VIL2.XQB, S = XQS(), o = { d: 99, s: 0, x: 0, z: 0, tx: 1, tz: 0 }; if (x < b[0] - 12 || x > b[2] + 12 || z < b[1] - 12 || z > b[3] + 12) return o; let m = 1e9; for (let i = 1; i < l.length; i++) { const u = l[i - 1], ex = l[i][0] - u[0], ez = l[i][1] - u[1], L2 = ex * ex + ez * ez || 1, t = Math.max(0, Math.min(1, ((x - u[0]) * ex + (z - u[1]) * ez) / L2)), a = x - u[0] - ex * t, c = z - u[1] - ez * t, d = a * a + c * c; if (d < m) { const L = Math.sqrt(L2); m = d; o.tx = ex / L; o.tz = ez / L; o.x = u[0] + ex * t; o.z = u[1] + ez * t; o.s = S[i - 1] + L * t; o.d = Math.sqrt(d) * (-a * o.tz + c * o.tx < 0 ? -1 : 1); } } return o; };
+  const XQD = (x, z) => Math.abs(XQN(x, z).d);
+  // 人从上头过时脚下多高（姥爷家坐标）：埂面、两头的坡、田边上埂的土坡、过渠的石板；踩进沟里就矮一截
+  const XQH = (x, z) => { const o = XQN(x, z), a = Math.abs(o.d); if (a > 8) return 0; const S = XQS(), k = XQK(o.s), G9 = XQG; let y = a < G9.F ? k * XQY(a) : 0, slab = false; for (const p of VIL2.XB) { const q = Math.hypot(p[0] - x, p[1] - z); if (q > 9) continue; const v = Math.abs(o.s - (p[2] || (p[2] = XQN(p[0], p[1]).s))); if (v < 1 && o.d < -2.9 && a < 7.4) y = Math.max(y, (G9.H * (7.4 - a)) / 4.5); if (v < 0.75 && a < 1.1) slab = true; } if (slab) return G9.H + 0.08; if (a < G9.W && o.s > G9.D0 && o.s < S[S.length - 1] - G9.D1) y -= 0.42; return Math.max(0, y); };
   const LIFTW = (x, z, walk) => { const X9 = x + window.__org[0], Z9 = z + window.__org[1], a = X9 - BRG.x, b = Z9 - BRG.z, u = (a * BRG.ux + b * BRG.uz) / BRG.h; return HILLW(X9, Z9) + (walk && Math.abs(u) < 1 && Math.abs(b * BRG.ux - a * BRG.uz) < 1.9 ? BRG.r * (1 - u * u) : 0) + (walk ? XQH(X9 - VIL3.OFF[0], Z9 - VIL3.OFF[1]) : 0); };
   function buildVillage({ E, X, LOW, Kit, kitMat, litGeo, ticks, ticksG = ticks, ticksA = ticks, onSeason, rnd, hx, VIL, PL = 0, ROOT = Ae, FARG = E.FAR }) {
     const G = new nt(); G.name = "village"; ROOT.add(G);
